@@ -1,0 +1,615 @@
+/* ...existing CSS... */
+
+.sos-button{
+  position:fixed;
+  right:18px;
+  bottom:92px;
+  z-index:20;
+  width:58px;
+  height:58px;
+  border:4px solid #fff;
+  border-radius:50%;
+  background:#DC2626;
+  color:#fff;
+  font-size:13px;
+  font-weight:800;
+  box-shadow:0 4px 14px rgba(127,29,29,.35);
+  cursor:pointer;
+}
+
+.sos-button:active{
+  transform:scale(.95);
+}
+
+.sos-button.active{
+  background:#991B1B;
+  animation:sosPulse 1.2s infinite;
+}
+
+@keyframes sosPulse{
+  0%,100%{ box-shadow:0 0 0 0 rgba(220,38,38,.55); }
+  50%{ box-shadow:0 0 0 14px rgba(220,38,38,0); }
+}
+
+.sos-panel{
+  display:none;
+  position:fixed;
+  left:50%;
+  bottom:158px;
+  transform:translateX(-50%);
+  z-index:21;
+  width:calc(100% - 32px);
+  max-width:388px;
+  background:#fff;
+  border-radius:18px;
+  padding:18px;
+  box-shadow:0 8px 30px rgba(15,23,42,.22);
+}
+
+.sos-panel.show{ display:block; }
+
+.sos-panel h3{
+  margin:0 0 6px;
+  color:#991B1B;
+}
+
+.sos-panel p{
+  margin:6px 0 12px;
+  font-size:13px;
+  color:var(--muted);
+  line-height:1.45;
+}
+
+.sos-location{
+  background:#FEF2F2;
+  border-radius:10px;
+  padding:10px;
+  margin-bottom:12px;
+  font-size:12px;
+  color:#991B1B;
+  word-break:break-word;
+}
+
+.sos-actions{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+
+.sos-actions button{
+  border:none;
+  border-radius:10px;
+  padding:12px 8px;
+  font-weight:700;
+  cursor:pointer;
+}
+
+.sos-call{ background:#DC2626; color:#fff; }
+.sos-share{ background:#1E3A8A; color:#fff; }
+.sos-stop{ background:#F1F5F9; color:#334155; grid-column:1 / -1; }
+
+/* ...existing CSS... *//* =========================================================
+   Stranger's pickup — Premium Carpooling & Rides
+   Design: Dark ride-hailing shell, amber/teal accents,
+   glassmorphism, soft glows, and fluid animations.
+========================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  --night: #14152B;
+  --night-2: #1D1F3D;
+  --night-3: #262A4D;
+  --paper: #F5F1E6;
+  --ink: #1E1B16;
+  
+  /* Upgraded Accents with Glow Variables */
+  --amber: #F2A93B;
+  --amber-dim: #B9832C;
+  --amber-glow: rgba(242, 169, 59, 0.35);
+  --teal: #3FA796;
+  --teal-glow: rgba(63, 167, 150, 0.3);
+  
+  --slate: #8A93A8;
+  --danger: #E0654F;
+  --line: rgba(245, 241, 230, 0.08);
+
+  --display: 'Sora', system-ui, -apple-system, sans-serif;
+  --body: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+* , *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0B0C1A; /* Darker outside the shell for contrast */
+  color: var(--paper);
+  font-family: var(--body);
+  height: 100%;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input, select {
+  font-family: inherit;
+}
+
+.app {
+  position: relative;
+  max-width: 480px;
+  margin: 0 auto;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--night);
+  overflow: hidden;
+  box-shadow: 0 0 80px rgba(0,0,0,0.8);
+}
+
+/* ---------------- Screens & Animations ---------------- */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 90px;
+}
+
+.screen.active { 
+  display: block; 
+  animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-header {
+  padding: 22px 20px 14px;
+  position: sticky;
+  top: 0;
+  /* Glassmorphism Header */
+  background: rgba(20, 21, 43, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 10;
+  border-bottom: 1px solid var(--line);
+}
+
+.page-header h2 {
+  font-family: var(--display);
+  font-size: 22px; /* Slightly larger */
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: -0.02em;
+  background: linear-gradient(to right, #fff, var(--slate));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* ---------------- Maps ---------------- */
+#searchScreen { padding-bottom: 0; }
+
+#map {
+  position: relative;
+  border-radius: 0 0 24px 24px !important;
+  background: linear-gradient(135deg, #1D1F3D 0%, #14152B 100%) !important;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+}
+
+.map-fallback {
+  position: absolute;
+  inset: 0;
+  border-radius: 0 0 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(63,167,150,0.15), transparent 50%),
+    radial-gradient(circle at 80% 80%, rgba(242,169,59,0.15), transparent 50%),
+    linear-gradient(135deg, #263056 0%, #1a2140 100%);
+  color: var(--slate);
+  text-align: center;
+  padding: 20px;
+}
+
+.location-btn {
+  position: absolute;
+  top: 240px;
+  right: 16px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: none;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  cursor: pointer;
+  z-index: 6;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.location-btn:active { transform: scale(0.85); }
+
+/* ---------------- Bottom Sheet (Search) ---------------- */
+.search-sheet {
+  position: relative;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 28px 28px 0 0;
+  margin-top: -24px;
+  padding: 14px 24px 28px;
+  z-index: 3;
+  box-shadow: 0 -10px 40px rgba(0,0,0,0.4);
+}
+
+.drag-handle {
+  width: 40px;
+  height: 5px;
+  border-radius: 5px;
+  background: #D1C8B0;
+  margin: 0 auto 18px;
+}
+
+.search-sheet h2 {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 20px;
+  letter-spacing: -0.01em;
+}
+
+/* Beautiful Inputs */
+.input-group { margin-bottom: 16px; }
+.input-group label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8C8673;
+  margin-bottom: 8px;
+}
+
+.input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #FFFFFF;
+  border: 1.5px solid #EAE4D3;
+  border-radius: 14px;
+  padding: 12px 14px;
+  transition: all 0.2s ease;
+}
+.input-wrapper:focus-within {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 4px var(--amber-glow);
+  transform: translateY(-1px);
+}
+
+.input-wrapper span { font-size: 16px; flex-shrink: 0; }
+.input-wrapper input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  min-width: 0;
+}
+
+/* Search Buttons */
+.search-options {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.search-options button, .search-options select {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #FFFFFF;
+  border: 1.5px solid #EAE4D3;
+  border-radius: 14px;
+  padding: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.search-options button:hover, .search-options select:hover {
+  border-color: var(--amber-dim);
+  background: #FDFBF7;
+}
+
+/* Primary Button with Glow */
+.primary-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--amber) 0%, #E69524 100%);
+  color: var(--ink);
+  border: none;
+  border-radius: 14px;
+  padding: 16px;
+  font-size: 16px;
+  font-family: var(--display);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 20px var(--amber-glow);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.primary-btn:active { 
+  transform: scale(0.96); 
+  box-shadow: 0 2px 10px var(--amber-glow);
+}
+
+/* ---------------- Rides list & Cards ---------------- */
+.rides-list {
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ride-card {
+  background: linear-gradient(145deg, var(--night-2), #202342);
+  border: 1px solid rgba(255,255,255,0.05);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.ride-card:hover {
+  border-color: rgba(255,255,255,0.15);
+  transform: translateY(-2px);
+}
+
+.ride-card .driver-avatar {
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--night-3), var(--teal));
+  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+}
+
+.ride-card .fare {
+  color: var(--teal);
+  text-shadow: 0 0 10px var(--teal-glow);
+}
+
+/* ---------------- Publish Form ---------------- */
+.form-card {
+  margin: 20px;
+  background: var(--night-2);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+}
+
+.form-card input,
+.form-card select {
+  width: 100%;
+  background: var(--night);
+  border: 1.5px solid var(--night-3);
+  color: var(--paper);
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 14.5px;
+  transition: all 0.2s ease;
+}
+.form-card input:focus, .form-card select:focus {
+  border-color: var(--amber);
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(242, 169, 59, 0.15);
+}
+
+/* ---------------- Live Tracking ---------------- */
+#trackingMap {
+  height: 240px;
+  margin: 16px 20px 0;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3) inset;
+}
+
+.tracking-card {
+  margin: -30px 20px 20px;
+  position: relative;
+  z-index: 2;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+}
+
+/* ---------------- Profile ---------------- */
+.profile-card {
+  margin: 20px;
+  background: linear-gradient(180deg, var(--night-2) 0%, var(--night) 100%);
+  border-radius: 24px;
+  padding: 32px 20px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+}
+
+.avatar {
+  width: 80px; height: 80px;
+  border: 3px solid var(--amber);
+  box-shadow: 0 0 20px var(--amber-glow);
+}
+
+.profile-menu button {
+  background: var(--night-2);
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+.profile-menu button:hover {
+  background: var(--night-3);
+  border-color: var(--line);
+  transform: translateX(4px);
+}
+
+/* ---------------- Glassmorphism Bottom Nav ---------------- */
+.bottom-nav {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 80px;
+  display: flex;
+  background: rgba(29, 31, 61, 0.85); /* Semi-transparent */
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255,255,255,0.06);
+  z-index: 20;
+}
+
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  color: #6C748C;
+  cursor: pointer;
+  padding-bottom: 6px; /* Shift up slightly for modern phones */
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.nav-item span { font-size: 22px; transition: transform 0.2s ease; }
+.nav-item small { font-size: 10.5px; font-weight: 600; }
+
+.nav-item.active { 
+  color: var(--amber); 
+}
+.nav-item.active span {
+  transform: translateY(-3px);
+  text-shadow: 0 4px 12px var(--amber-glow);
+}
+
+/* ---------------- Toast Notification ---------------- */
+.pk-toast {
+  background: rgba(30, 27, 22, 0.95);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+/* ---------------- SOS Button Overrides ---------------- */
+  .sos-button {
+    position: fixed;
+    right: 18px;
+    bottom: 92px;
+    z-index: 20;
+    width: 60px;
+    height: 60px;
+    border: 4px solid #fff;
+    border-radius: 50%;
+    background: #dc2626;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(252, 73, 180, 0.4);
+  }
+
+  .sos-button.active {
+    background: #1b9921;
+    animation: sosPulse 1.2s infinite;
+  }
+
+  @keyframes sosPulse {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(221, 71, 244, 0.6);
+    }
+    50% {
+      box-shadow: 0 0 0 14px rgba(220, 38, 38, 0);
+    }
+  }
+
+  .sos-panel {
+    display: none;
+    position: fixed;
+    left: 50%;
+    bottom: 160px;
+    transform: translateX(-50%);
+    z-index: 21;
+    width: calc(100% - 32px);
+    max-width: 388px;
+    padding: 18px;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 8px 30px rgba(15, 23, 42, .25);
+  }
+
+  .sos-panel.show {
+    display: block;
+  }
+
+  .sos-panel h3 {
+    margin: 0 0 6px;
+    color: #798c91;
+  }
+
+  .sos-panel p {
+    margin: 6px 0 12px;
+    color: #87abdd;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .sos-location {
+    margin-bottom: 12px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 12px;
+    word-break: break-word;
+  }
+
+  .sos-location a {
+    color: #1d4ed8;
+    font-weight: 700;
+  }
+
+  .sos-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .sos-actions button {
+    border: none;
+    border-radius: 10px;
+    padding: 12px 8px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .sos-call {
+    background: #dc2626;
+    color: #fff;
+  }
+
+  .sos-share {
+    background: #1e3a8a;
+    color: #fff;
+  }
+
+  .sos-stop {
+    grid-column: 1 / -1;
+    background: #f1f5f9;
+    color: #334155;
+  }

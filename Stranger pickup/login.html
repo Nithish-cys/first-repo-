@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Stranger's pickup - Carpooling & Rides</title>
+<style>
+  :root{
+    --navy:#1E3A8A;
+    --navy-dark:#152a63;
+    --indicator:#E0E7FF;
+    --bg:#F8FAFC;
+    --card:#FFFFFF;
+    --field:#F1F5F9;
+    --text:#0F172A;
+    --muted:#64748B;
+    --ok:hsl(142, 87%, 70%);
+    --warn:#DC2626;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    display:flex;
+    justify-content:center;
+  }
+  .app{
+    width:100%;
+    max-width:420px;
+    min-height:100vh;
+    background:var(--bg);
+    position:relative;
+    padding-bottom:78px; /* room for bottom nav */
+  }
+
+  /* ===================== SHARED ===================== */
+  .screen{ display:none; }
+  .screen.active{ display:block; }
+  .demo-banner{
+    background:#EFF6FF; color:var(--navy);
+    font-size:11.5px; text-align:center;
+    padding:8px 20px; line-height:1.5;
+  }
+
+  /* ===================== AUTH FLOW ===================== */
+  #authFlow{ padding-bottom:20px; }
+  .topbar{ padding:20px 20px 8px; }
+  .brand{ font-size:15px; font-weight:800; color:var(--navy); margin-bottom:18px; }
+  .steps{ display:flex; gap:6px; }
+  .step-track{ flex:1; height:4px; border-radius:4px; background:var(--indicator); overflow:hidden; }
+  .step-track.done, .step-track.current{ background:var(--navy); }
+  .step-labels{ display:flex; justify-content:space-between; margin-top:8px; font-size:11px; color:var(--muted); }
+
+  .auth-screen{ display:none; padding:8px 20px 20px; }
+  .auth-screen.active{ display:block; }
+
+  h1.title{ font-size:22px; font-weight:800; margin:6px 0 4px; }
+  p.subtitle{ font-size:14px; color:var(--muted); margin:0 0 22px; line-height:1.5; }
+
+  .card{
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:20px;
+    box-shadow:0 1px 3px rgba(15,23,42,.06);
+    margin-bottom:16px;
+  }
+
+  label.field-label{ display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
+  label.field-label:first-child{ margin-top:0; }
+
+  .input-wrapper{
+    display:flex; align-items:center; gap:8px;
+    background:var(--field); border-radius:12px; padding:13px 14px;
+  }
+  .input-wrapper input, .input-wrapper select{
+    border:none; background:transparent; outline:none;
+    font-size:15px; width:100%; color:var(--text);
+  }
+  .input-wrapper .icon{ font-size:16px; opacity:.8; }
+  .hint{ font-size:12px; color:var(--muted); margin-top:6px; }
+
+  .primary-btn{
+    width:100%; height:52px; border:none; border-radius:14px;
+    background:var(--navy); color:#fff; font-size:16px; font-weight:700;
+    cursor:pointer; margin-top:10px;
+  }
+  .primary-btn:disabled{ background:#9CA3AF; cursor:not-allowed; }
+  .primary-btn:active:not(:disabled){ background:var(--navy-dark); }
+
+  .ghost-btn{
+    width:100%; height:46px; border:1.5px solid var(--indicator); border-radius:14px;
+    background:transparent; color:var(--navy); font-size:14px; font-weight:700;
+    cursor:pointer; margin-top:10px;
+  }
+  .skip-link{
+    display:block; text-align:center; margin-top:14px; font-size:13px; color:var(--muted);
+    cursor:pointer; background:none; border:none; width:100%;
+  }
+
+  .dropzone{
+    border:1.5px dashed #CBD5E1; border-radius:14px; padding:22px;
+    text-align:center; background:var(--field); cursor:pointer;
+  }
+  .dropzone .dz-icon{ font-size:28px; margin-bottom:6px; }
+  .dropzone .dz-text{ font-size:13px; color:var(--muted); }
+  .dropzone input[type=file]{ display:none; }
+
+  .preview-card{
+    display:none; align-items:center; gap:12px;
+    background:var(--field); border-radius:12px; padding:12px; margin-top:12px;
+  }
+  .preview-card.show{ display:flex; }
+  .preview-card img{ width:56px; height:56px; object-fit:cover; border-radius:8px; }
+  .preview-card .file-meta{ flex:1; min-width:0; }
+  .preview-card .file-name{ font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .preview-card .file-status{ font-size:12px; color:var(--ok); margin-top:2px; }
+  .preview-card .remove-btn{ background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer; }
+
+  .aadhaar-note{
+    display:flex; gap:8px; align-items:flex-start;
+    background:#FFF7ED; border-radius:10px; padding:10px 12px; margin-top:14px;
+    font-size:12px; color:#9A5B13; line-height:1.5;
+  }
+
+  .face-frame{
+    position:relative; width:220px; height:220px; margin:6px auto 18px;
+    border-radius:50%; overflow:hidden; background:#0F172A; border:3px solid var(--indicator);
+  }
+  .face-frame video, .face-frame img{ width:100%; height:100%; object-fit:cover; }
+  .face-frame .ring{ position:absolute; inset:0; border-radius:50%; border:3px solid transparent; }
+  .face-frame.scanning .ring{ border-top-color:var(--navy); animation:spin 1.1s linear infinite; }
+  .face-frame.ok .ring{ border-color:var(--ok); }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .face-status{ text-align:center; font-size:13px; color:var(--muted); margin-bottom:6px; }
+
+  .finger-wrap{ display:flex; flex-direction:column; align-items:center; padding:24px 0 8px; }
+  .finger-btn{
+    width:96px; height:96px; border-radius:50%; background:var(--indicator); border:none;
+    font-size:40px; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative;
+  }
+  .finger-btn.scanning::after{
+    content:""; position:absolute; inset:-6px; border-radius:50%;
+    border:3px solid var(--navy); border-top-color:transparent; animation:spin 1s linear infinite;
+  }
+  .finger-btn.ok{ background:#DCFCE7; }
+  .finger-caption{ margin-top:16px; font-size:13px; color:var(--muted); text-align:center; }
+
+  .done-wrap{ text-align:center; padding:40px 0 10px; }
+  .done-check{
+    width:76px; height:76px; border-radius:50%; background:#DCFCE7; color:var(--ok);
+    font-size:36px; display:flex; align-items:center; justify-content:center; margin:0 auto 18px;
+  }
+
+  /* ===================== MAIN APP ===================== */
+  #mainApp{ display:none; }
+  #mainApp.active{ display:block; }
+
+  #searchScreen{ padding:0; }
+  #map{
+    height:300px; width:100%; background:linear-gradient(135deg,#DCE4F7,#EEF2FF);
+    position:relative; overflow:hidden;
+  }
+  #map::after{
+    content:"🗺️ Map preview"; position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--navy); font-size:14px; font-weight:600; opacity:.6;
+  }
+  .location-btn{
+    position:absolute; top:55px; right:20px; z-index:5;
+    width:40px; height:40px; border-radius:50%; border:none;
+    background:#fff; box-shadow:0 2px 8px rgba(15,23,42,.15); font-size:18px; cursor:pointer;
+  }
+  .search-sheet{
+    background:var(--card); border-radius:24px 24px 0 0; margin-top:-24px;
+    position:relative; padding:16px 20px 24px; box-shadow:0 -4px 15px rgba(15,23,42,.06);
+  }
+  .drag-handle{ width:44px; height:5px; background:#E2E8F0; border-radius:10px; margin:0 auto 16px; }
+  .search-sheet h2{ font-size:20px; font-weight:800; margin:0 0 14px; }
+  .input-group{ margin-bottom:10px; }
+  .input-group label{ display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:6px; }
+  .search-options{ display:flex; gap:12px; margin:14px 0 18px; }
+  .search-options button{
+    flex:1; display:flex; align-items:center; gap:8px; justify-content:center;
+    background:var(--field); border:none; border-radius:12px; padding:14px; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .search-options select{
+    border:none; background:var(--field); border-radius:12px; padding:0 14px; font-weight:600; font-size:14px;
+  }
+
+  .page-header{ padding:20px 20px 12px; }
+  .page-header h2{ font-size:20px; font-weight:800; margin:0; }
+
+  .rides-list{ padding:0 20px; }
+  .ride-card{
+    background:var(--card); border-radius:16px; padding:16px; margin-bottom:16px; box-shadow:0 1px 3px rgba(15,23,42,.06);
+  }
+  .ride-top{ display:flex; justify-content:space-between; align-items:flex-start; }
+  .ride-driver{ display:flex; gap:12px; align-items:center; }
+  .avatar-sm{
+    width:40px; height:40px; border-radius:50%; background:var(--indicator);
+    display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;
+  }
+  .ride-driver-name{ font-weight:700; font-size:15px; }
+  .ride-rating{ font-size:12.5px; color:var(--muted); }
+  .ride-price{ font-size:20px; font-weight:800; color:var(--navy); }
+  hr.ride-div{ border:none; border-top:1px solid #EEF2F7; margin:14px 0; }
+  .ride-detail{ display:flex; align-items:center; gap:8px; font-size:13.5px; color:#334155; margin-bottom:8px; }
+  .book-btn{
+    width:100%; height:44px; border:none; border-radius:12px; background:var(--navy);
+    color:#fff; font-weight:700; font-size:14px; margin-top:8px; cursor:pointer;
+  }
+
+  .form-card{ margin:0 20px; background:var(--card); border-radius:16px; padding:20px; box-shadow:0 1px 3px rgba(15,23,42,.06); }
+  .form-card label{ display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
+  .form-card label:first-child{ margin-top:0; }
+  .form-card input, .form-card select{
+    width:100%; background:var(--field); border:none; border-radius:12px; padding:13px 14px; font-size:15px; color:var(--text);
+  }
+
+  #trackingMap{
+    height:220px; margin:0 20px; border-radius:16px;
+    background:linear-gradient(135deg,#DCE4F7,#EEF2FF); position:relative;
+  }
+  #trackingMap::after{
+    content:"🚗 Live location"; position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center; color:var(--navy); font-weight:600; opacity:.6;
+  }
+  .tracking-card{ margin:16px 20px 0; background:var(--card); border-radius:16px; padding:18px; box-shadow:0 1px 3px rgba(15,23,42,.06); }
+  .tracking-card h3{ margin:0 0 10px; font-size:16px; }
+  .tracking-card p{ margin:4px 0; font-size:14px; color:#334155; }
+  .tracking-card .status{ color:var(--ok); font-weight:700; margin-top:10px; }
+
+  .profile-card{ margin:0 20px; text-align:center; background:var(--card); border-radius:16px; padding:28px 20px; box-shadow:0 1px 3px rgba(15,23,42,.06); }
+  .profile-card .avatar{
+    width:76px; height:76px; border-radius:50%; background:var(--indicator);
+    display:flex; align-items:center; justify-content:center; font-size:34px; margin:0 auto 12px;
+  }
+  .profile-card h2{ margin:0 0 4px; font-size:18px; }
+  .profile-card p{ margin:0 0 20px; color:var(--muted); font-size:14px; }
+  .profile-menu{ display:flex; flex-direction:column; gap:10px; text-align:left; }
+  .profile-menu button{
+    background:var(--field); border:none; border-radius:12px; padding:14px 16px;
+    font-size:14px; font-weight:600; text-align:left; cursor:pointer;
+  }
+
+  .bottom-nav{
+    position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+    width:100%; max-width:420px; background:#fff; border-top:1px solid #EEF2F7;
+    display:flex; padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+    box-shadow:0 -2px 10px rgba(15,23,42,.05);
+  }
+  .nav-item{
+    flex:1; background:none; border:none; display:flex; flex-direction:column; align-items:center;
+    gap:2px; padding:8px 0; cursor:pointer; color:var(--muted); font-size:11px;
+  }
+  .nav-item span{ font-size:20px; }
+  .nav-item.active{ color:var(--navy); font-weight:700; }
+</style>
+</head>
+<body>
+
+<!-- ================= AUTH FLOW ================= -->
+<div id="authFlow" class="app">
+  <div class="demo-banner">
+    Demo flow only — captured photos/documents stay in this browser tab and nothing is sent to any server or matched against real ID databases.
+  </div>
+
+  <div class="topbar">
+    <div class="brand">Stranger's pickup</div>
+    <div class="steps">
+      <div class="step-track" data-step="1"></div>
+      <div class="step-track" data-step="2"></div>
+      <div class="step-track" data-step="3"></div>
+      <div class="step-track" data-step="4"></div>
+      <div class="step-track" data-step="5"></div>
+    </div>
+    <div class="step-labels">
+      <span>Account</span><span>Licence</span><span>Aadhaar</span><span>Face</span><span>Fingerprint</span>
+    </div>
+  </div>
+
+  <!-- STEP 1: LOGIN -->
+  <section class="auth-screen active" data-authstep="1">
+    <h1 class="title">Sign in to continue</h1>
+    <p class="subtitle">We verify every rider and driver before their first trip to keep the community safe.</p>
+    <div class="card">
+      <label class="field-label">Mobile number</label>
+      <div class="input-wrapper">
+        <span class="icon">📱</span>
+        <input id="loginPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number">
+      </div>
+      <label class="field-label">Password</label>
+      <div class="input-wrapper">
+        <span class="icon">🔒</span>
+        <input id="loginPassword" type="password" placeholder="Enter password">
+      </div>
+      <div class="hint" id="loginHint">&nbsp;</div>
+    </div>
+    <button class="primary-btn" onclick="doLogin()">Continue</button>
+  </section>
+
+  <!-- STEP 2: DRIVING LICENCE -->
+  <section class="auth-screen" data-authstep="2">
+    <h1 class="title">Upload your driving licence</h1>
+    <p class="subtitle">A clear photo of the front side is enough. Make sure the number and photo are readable.</p>
+    <div class="card">
+      <div class="dropzone" onclick="document.getElementById('dlFile').click()">
+        <div class="dz-icon">🪪</div>
+        <div class="dz-text">Tap to take a photo or choose a file</div>
+        <input type="file" id="dlFile" accept="image/*" capture="environment" onchange="handleUpload(this,'dl')">
+      </div>
+      <div class="preview-card" id="dlPreview">
+        <img id="dlPreviewImg" alt="">
+        <div class="file-meta">
+          <div class="file-name" id="dlFileName">—</div>
+          <div class="file-status">Ready for review</div>
+        </div>
+        <button class="remove-btn" onclick="clearUpload('dl')">✕</button>
+      </div>
+    </div>
+    <button class="primary-btn" id="dlNextBtn" disabled onclick="goToAuth(3)">Continue</button>
+  </section>
+
+  <!-- STEP 3: AADHAAR -->
+  <section class="auth-screen" data-authstep="3">
+    <h1 class="title">Verify your Aadhaar</h1>
+    <p class="subtitle">Used only to confirm your identity. We mask your Aadhaar number on screen.</p>
+    <div class="card">
+      <div class="dropzone" onclick="document.getElementById('aadhaarFile').click()">
+        <div class="dz-icon">📄</div>
+        <div class="dz-text">Tap to take a photo or choose a file</div>
+        <input type="file" id="aadhaarFile" accept="image/*" capture="environment" onchange="handleUpload(this,'aadhaar')">
+      </div>
+      <div class="preview-card" id="aadhaarPreview">
+        <img id="aadhaarPreviewImg" alt="">
+        <div class="file-meta">
+          <div class="file-name" id="aadhaarFileName">—</div>
+          <div class="file-status">Ready for review</div>
+        </div>
+        <button class="remove-btn" onclick="clearUpload('aadhaar')">✕</button>
+      </div>
+
+      <label class="field-label">Aadhaar number</label>
+      <div class="input-wrapper">
+        <span class="icon">🔢</span>
+        <input id="aadhaarNumber" type="text" inputmode="numeric" maxlength="12" placeholder="12-digit Aadhaar number" oninput="maskAadhaar()">
+      </div>
+      <div class="hint" id="aadhaarMasked">&nbsp;</div>
+
+      <div class="aadhaar-note">
+        <span>🛈</span>
+        <span>This is a UI demo — it does not connect to UIDAI or perform real Aadhaar verification. A production app would need UIDAI's official eKYC APIs through a licensed partner.</span>
+      </div>
+    </div>
+    <button class="primary-btn" id="aadhaarNextBtn" disabled onclick="goToAuth(4)">Continue</button>
+  </section>
+
+  <!-- STEP 4: FACE -->
+  <section class="auth-screen" data-authstep="4">
+    <h1 class="title">Take a quick selfie</h1>
+    <p class="subtitle">We'll match this to your licence photo so riders know who's picking them up.</p>
+    <div class="card">
+      <div class="face-frame" id="faceFrame">
+        <video id="faceVideo" autoplay playsinline muted></video>
+        <img id="faceImg" style="display:none" alt="">
+        <div class="ring"></div>
+      </div>
+      <div class="face-status" id="faceStatus">Camera access is needed to continue</div>
+      <button class="ghost-btn" id="camBtn" onclick="startCamera()">Turn on camera</button>
+      <button class="primary-btn" id="captureBtn" style="display:none" onclick="captureFace()">Capture photo</button>
+      <button class="ghost-btn" id="retakeBtn" style="display:none" onclick="retakeFace()">Retake</button>
+    </div>
+    <button class="primary-btn" id="faceNextBtn" disabled onclick="goToAuth(5)">Continue</button>
+    <button class="skip-link" onclick="goToAuth(5)">Skip for now</button>
+  </section>
+
+  <!-- STEP 5: FINGERPRINT -->
+  <section class="auth-screen" data-authstep="5">
+    <h1 class="title">Add a fingerprint lock</h1>
+    <p class="subtitle">Confirm it's really you before every ride, using your device's built-in fingerprint sensor.</p>
+    <div class="card">
+      <div class="finger-wrap">
+        <button class="finger-btn" id="fingerBtn" onclick="startFingerprint()">👆</button>
+        <div class="finger-caption" id="fingerCaption">Tap the icon, then follow your device's prompt</div>
+      </div>
+    </div>
+    <button class="primary-btn" id="fingerNextBtn" onclick="goToAuth(6)">Continue</button>
+    <button class="skip-link" onclick="goToAuth(6)">Skip for now</button>
+  </section>
+
+  <!-- STEP 6: DONE -->
+  <section class="auth-screen" data-authstep="6">
+    <div class="done-wrap">
+      <div class="done-check">✓</div>
+      <h1 class="title" style="text-align:center">You're verified</h1>
+      <p class="subtitle" style="text-align:center">Your details are under review. This usually takes a few minutes — you can start browsing rides in the meantime.</p>
+    </div>
+    <button class="primary-btn" onclick="enterApp()">Start using PoolIt</button>
+  </section>
+</div>
+
+<!-- ================= MAIN APP ================= -->
+<div id="mainApp" class="app">
+
+  <!-- SEARCH SCREEN -->
+  <section id="searchScreen" class="screen active">
+    <div id="map"></div>
+    <button class="location-btn" onclick="recenterMap()">📍</button>
+
+    <div class="search-sheet">
+      <div class="drag-handle"></div>
+      <h2>Find a Shared Ride</h2>
+
+      <div class="input-group">
+        <label>Pickup Location</label>
+        <div class="input-wrapper">
+          <span>🟢</span>
+          <input id="pickup" type="text" value="Gandhipuram, Coimbatore">
+          <button class="location-inline-btn" onclick="recenterMap()" style="background:none;border:none;font-size:16px;">📍</button>
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label>Drop-off Destination</label>
+        <div class="input-wrapper">
+          <span>🔴</span>
+          <input id="dropoff" type="text" value="New Bus Stand, Tiruppur">
+        </div>
+      </div>
+
+      <div class="search-options">
+        <button onclick="selectDate()">📅 <span id="travelDate">15/8/2026</span></button>
+        <select id="seats">
+          <option value="1">1 Seat</option>
+          <option value="2">2 Seats</option>
+          <option value="3">3 Seats</option>
+          <option value="4">4 Seats</option>
+          <option value="5">5 Seats</option>
+        </select>
+      </div>
+
+      <button class="primary-btn" onclick="searchRides()">🔍 Search Available Cars</button>
+    </div>
+  </section>
+
+  <!-- RIDES SCREEN -->
+  <section id="ridesScreen" class="screen">
+    <header class="page-header"><h2>Available Shared Rides</h2></header>
+    <div id="ridesList" class="rides-list"></div>
+  </section>
+
+  <!-- PUBLISH SCREEN -->
+  <section id="publishScreen" class="screen">
+    <header class="page-header"><h2>Publish a Ride</h2></header>
+    <div class="form-card">
+      <label>Pickup Location</label>
+      <input type="text" id="pubPickup" placeholder="Enter pickup location">
+      <label>Destination</label>
+      <input type="text" id="pubDrop" placeholder="Enter destination">
+      <label>Departure Time</label>
+      <input type="time" id="pubTime">
+      <label>Available Seats</label>
+      <select id="pubSeats">
+        <option value="1">1 Seat</option>
+        <option value="2">2 Seats</option>
+        <option value="3">3 Seats</option>
+        <option value="4">4 Seats</option>
+      </select>
+      <label>Fare per Passenger (₹)</label>
+      <input type="number" id="pubFare" placeholder="e.g. 150">
+      <button class="primary-btn" onclick="publishRide()">Publish Ride</button>
+    </div>
+  </section>
+
+  <!-- LIVE TRACKING -->
+  <section id="trackingScreen" class="screen">
+    <header class="page-header"><h2>Live Tracking</h2></header>
+    <div id="trackingMap"></div>
+    <div class="tracking-card">
+      <h3>Your Ride</h3>
+      <p>🚗 Honda City</p>
+      <p>Driver: Karthik Raja</p>
+      <p class="status">● Driver is on the way</p>
+    </div>
+  </section>
+
+  <!-- PROFILE -->
+  <section id="profileScreen" class="screen">
+    <header class="page-header"><h2>My Profile</h2></header>
+    <div class="profile-card">
+      <div class="avatar">👤</div>
+      <h2>Karthik Kumar</h2>
+      <p>⭐ 4.9 Rating</p>
+      <div class="profile-menu">
+        <button>📋 My Bookings</button>
+        <button>🚗 My Published Rides</button>
+        <button>💳 Payment Methods</button>
+        <button>⚙️ Settings</button>
+        <button onclick="logout()">🚪 Logout</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="showScreen('searchScreen', this)"><span>🔎</span><small>Search</small></button>
+    <button class="nav-item" onclick="showScreen('ridesScreen', this)"><span>🚗</span><small>Rides</small></button>
+    <button class="nav-item" onclick="showScreen('publishScreen', this)"><span>➕</span><small>Publish</small></button>
+    <button class="nav-item" onclick="showScreen('trackingScreen', this)"><span>📍</span><small>Live Track</small></button>
+    <button class="nav-item" onclick="showScreen('profileScreen', this)"><span>👤</span><small>Profile</small></button>
+  </nav>
+</div>
+
+<script>
+  /* ===================== AUTH FLOW LOGIC ===================== */
+  const TOTAL_AUTH_STEPS = 5;
+  let currentAuthStep = 1;
+  let uploads = { dl:false, aadhaar:false };
+  let cameraStream = null;
+
+  function updateAuthProgress(){
+    document.querySelectorAll('.step-track').forEach(el=>{
+      const s = Number(el.dataset.step);
+      el.classList.toggle('done', s < currentAuthStep);
+      el.classList.toggle('current', s === currentAuthStep);
+    });
+  }
+
+  function goToAuth(step){
+    document.querySelectorAll('.auth-screen').forEach(s=>s.classList.remove('active'));
+    const target = document.querySelector('.auth-screen[data-authstep="'+step+'"]');
+    if(target) target.classList.add('active');
+    currentAuthStep = Math.min(step, TOTAL_AUTH_STEPS);
+    updateAuthProgress();
+    window.scrollTo(0,0);
+  }
+
+  function doLogin(){
+    const phone = document.getElementById('loginPhone').value.trim();
+    const pass = document.getElementById('loginPassword').value;
+    const hint = document.getElementById('loginHint');
+    if(phone.length !== 10 || !/^[0-9]{10}$/.test(phone)){
+      hint.textContent = 'Enter a valid 10-digit mobile number.';
+      hint.style.color = 'var(--warn)';
+      return;
+    }
+    if(pass.length < 4){
+      hint.textContent = 'Password must be at least 4 characters.';
+      hint.style.color = 'var(--warn)';
+      return;
+    }
+    hint.textContent = '';
+    goToAuth(2);
+  }
+
+  function handleUpload(input, key){
+    const file = input.files && input.files[0];
+    if(!file) return;
+    const url = URL.createObjectURL(file);
+    document.getElementById(key+'PreviewImg').src = url;
+    document.getElementById(key+'FileName').textContent = file.name;
+    document.getElementById(key+'Preview').classList.add('show');
+    uploads[key] = true;
+    if(key === 'dl') document.getElementById('dlNextBtn').disabled = false;
+    if(key === 'aadhaar') validateAadhaarStep();
+  }
+
+  function clearUpload(key){
+    uploads[key] = false;
+    document.getElementById(key+'Preview').classList.remove('show');
+    document.getElementById(key+'File').value = '';
+    if(key === 'dl') document.getElementById('dlNextBtn').disabled = true;
+    if(key === 'aadhaar') validateAadhaarStep();
+  }
+
+  function maskAadhaar(){
+    const input = document.getElementById('aadhaarNumber');
+    input.value = input.value.replace(/\D/g,'').slice(0,12);
+    const masked = document.getElementById('aadhaarMasked');
+    if(input.value.length === 12){
+      masked.textContent = 'Saved as XXXX XXXX ' + input.value.slice(-4);
+      masked.style.color = 'var(--ok)';
+    } else {
+      masked.textContent = input.value.length ? (12 - input.value.length) + ' digits left' : '\u00A0';
+      masked.style.color = 'var(--muted)';
+    }
+    validateAadhaarStep();
+  }
+
+  function validateAadhaarStep(){
+    const num = document.getElementById('aadhaarNumber').value;
+    document.getElementById('aadhaarNextBtn').disabled = !(uploads.aadhaar && num.length === 12);
+  }
+
+  async function startCamera(){
+    const status = document.getElementById('faceStatus');
+    const frame = document.getElementById('faceFrame');
+    try{
+      cameraStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:false });
+      document.getElementById('faceVideo').srcObject = cameraStream;
+      frame.classList.add('scanning');
+      status.textContent = 'Center your face in the circle';
+      document.getElementById('camBtn').style.display = 'none';
+      document.getElementById('captureBtn').style.display = 'block';
+    }catch(err){
+      status.textContent = 'Camera access was blocked or unavailable. You can skip this step for now.';
+    }
+  }
+
+  function captureFace(){
+    const video = document.getElementById('faceVideo');
+    const img = document.getElementById('faceImg');
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 300;
+    canvas.height = video.videoHeight || 300;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    img.src = canvas.toDataURL('image/png');
+    img.style.display = 'block';
+    video.style.display = 'none';
+    if(cameraStream){ cameraStream.getTracks().forEach(t=>t.stop()); }
+
+    const frame = document.getElementById('faceFrame');
+    frame.classList.remove('scanning');
+    frame.classList.add('ok');
+    document.getElementById('faceStatus').textContent = 'Photo captured';
+    document.getElementById('captureBtn').style.display = 'none';
+    document.getElementById('retakeBtn').style.display = 'block';
+    document.getElementById('faceNextBtn').disabled = false;
+  }
+
+  function retakeFace(){
+    const frame = document.getElementById('faceFrame');
+    frame.classList.remove('ok');
+    document.getElementById('faceImg').style.display = 'none';
+    document.getElementById('faceVideo').style.display = 'block';
+    document.getElementById('retakeBtn').style.display = 'none';
+    document.getElementById('faceNextBtn').disabled = true;
+    startCamera();
+  }
+
+  async function startFingerprint(){
+    const btn = document.getElementById('fingerBtn');
+    const caption = document.getElementById('fingerCaption');
+    if(btn.classList.contains('ok')) return;
+
+    btn.classList.add('scanning');
+    caption.textContent = 'Scanning...';
+
+    const supportsWebAuthn = window.PublicKeyCredential &&
+      typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function';
+
+    let verified = false;
+    if(supportsWebAuthn){
+      try{
+        const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+        if(available){
+          await navigator.credentials.create({
+            publicKey:{
+              challenge: crypto.getRandomValues(new Uint8Array(32)),
+              rp:{ name:'PoolIt (demo)' },
+              user:{ id: crypto.getRandomValues(new Uint8Array(16)), name:'demo-user', displayName:'Demo User' },
+              pubKeyCredParams:[{ type:'public-key', alg:-7 }],
+              authenticatorSelection:{ authenticatorAttachment:'platform', userVerification:'required' },
+              timeout:30000
+            }
+          });
+          verified = true;
+        }
+      }catch(err){
+        verified = false;
+      }
+    }
+
+    if(!verified){
+      await new Promise(r=>setTimeout(r, 1200));
+      verified = true;
+    }
+
+    btn.classList.remove('scanning');
+    btn.classList.add('ok');
+    btn.textContent = '✓';
+    caption.textContent = 'Fingerprint lock added';
+  }
+
+  function enterApp(){
+    document.getElementById('authFlow').style.display = 'none';
+    document.getElementById('mainApp').classList.add('active');
+  }
+
+  updateAuthProgress();
+
+  /* ===================== MAIN APP LOGIC ===================== */
+  const rides = [
+    { driver:'Karthik Raja', rating:4.9, car:'Honda City (TN 38 BX 4410)', departure:'07:30 AM',
+      from:'Gandhipuram, Coimbatore', to:'Old Bus Stand, Tiruppur', price:140, seatsAvailable:3, ac:true },
+    { driver:'Praveen Kumar', rating:4.7, car:'Maruti Swift (TN 37 CY 8821)', departure:'08:15 AM',
+      from:'Hopes College, Coimbatore', to:'Avinashi Road, Tiruppur', price:110, seatsAvailable:2, ac:true },
+    { driver:'Senthil Nathan', rating:4.8, car:'Hyundai Creta (TN 39 AJ 1002)', departure:'09:00 AM',
+      from:'Singanallur, Coimbatore', to:'New Bus Stand, Tiruppur', price:160, seatsAvailable:1, ac:true }
+  ];
+
+  function renderRides(){
+    const list = document.getElementById('ridesList');
+    list.innerHTML = rides.map((r,i) => `
+      <div class="ride-card">
+        <div class="ride-top">
+          <div class="ride-driver">
+            <div class="avatar-sm">👤</div>
+            <div>
+              <div class="ride-driver-name">${r.driver}</div>
+              <div class="ride-rating">⭐ ${r.rating} Rating</div>
+            </div>
+          </div>
+          <div class="ride-price">₹${r.price}</div>
+        </div>
+        <hr class="ride-div">
+        <div class="ride-detail">🕐 Leaves at ${r.departure}</div>
+        <div class="ride-detail">🟢 ${r.from}</div>
+        <div class="ride-detail">🔴 ${r.to}</div>
+        <div class="ride-detail">🚗 ${r.car}${r.ac ? ' · AC' : ''} · ${r.seatsAvailable} seat(s) left</div>
+        <button class="book-btn" onclick="bookRide(${i})">Book This Ride</button>
+      </div>
+    `).join('');
+  }
+
+  function bookRide(i){
+    const r = rides[i];
+    alert('Ride booked with ' + r.driver + ' — total fare ₹' + r.price + '. Driver will be notified.');
+  }
+
+  function showScreen(id, btn){
+    document.querySelectorAll('#mainApp .screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    if(btn) btn.classList.add('active');
+    window.scrollTo(0,0);
+  }
+
+  function recenterMap(){
+    alert('Centered on current GPS location');
+  }
+
+  function selectDate(){
+    const input = document.createElement('input');
+    input.type = 'date';
+    input.style.position = 'fixed';
+    input.style.opacity = '0';
+    document.body.appendChild(input);
+    input.addEventListener('change', () => {
+      const d = new Date(input.value);
+      if(!isNaN(d)){
+        document.getElementById('travelDate').textContent = d.getDate() + '/' + (d.getMonth()+1) + '/' + d.getFullYear();
+      }
+      document.body.removeChild(input);
+    });
+    input.click();
+  }
+
+  function searchRides(){
+    const seats = document.getElementById('seats').value;
+    const pickup = document.getElementById('pickup').value.split(',')[0];
+    const drop = document.getElementById('dropoff').value.split(',')[0];
+    alert('Searching rides for ' + seats + ' seat(s) from ' + pickup + ' to ' + drop + '...');
+    showScreen('ridesScreen', document.querySelectorAll('.nav-item')[1]);
+  }
+
+  function publishRide(){
+    const pickup = document.getElementById('pubPickup').value.trim();
+    const drop = document.getElementById('pubDrop').value.trim();
+    const time = document.getElementById('pubTime').value;
+    const fare = document.getElementById('pubFare').value;
+    if(!pickup || !drop || !time || !fare){
+      alert('Please fill in pickup, destination, time and fare.');
+      return;
+    }
+    alert('Ride published: ' + pickup + ' → ' + drop + ' at ' + time + ' for ₹' + fare + ' per seat.');
+    document.getElementById('pubPickup').value = '';
+    document.getElementById('pubDrop').value = '';
+    document.getElementById('pubTime').value = '';
+    document.getElementById('pubFare').value = '';
+    showScreen('searchScreen', document.querySelectorAll('.nav-item')[0]);
+  }
+
+  function logout(){
+    document.getElementById('mainApp').classList.remove('active');
+    document.getElementById('authFlow').style.display = 'block';
+    goToAuth(1);
+    document.getElementById('loginPhone').value = '';
+    document.getElementById('loginPassword').value = '';
+  }
+
+  renderRides();
+</script>
+</body>

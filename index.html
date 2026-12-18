@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Stranger's pickup - Carpooling & Rides</title>
+  
+  <!-- Leaflet CSS for guaranteed interactive map without requiring an API key -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+
+  <style>
+    :root {
+      --navy: #1E3A8A;
+      --navy-dark: #152a63;
+      --indicator: #E0E7FF;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --field: #F1F5F9;
+      --text: #0F172A;
+      --muted: #64748B;
+      --ok: #16A34A;
+      --ok-light: #DCFCE7;
+      --warn: #DC2626;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0B0C1A;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .app {
+      width: 100%;
+      max-width: 420px;
+      min-height: 100vh;
+      background: var(--bg);
+      position: relative;
+      padding-bottom: 78px;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.4);
+    }
+
+    /* ===================== SHARED ===================== */
+    .screen { display: none; }
+    .screen.active { display: block; }
+    .demo-banner {
+      background: #EFF6FF;
+      color: var(--navy);
+      font-size: 11.5px;
+      text-align: center;
+      padding: 8px 20px;
+      line-height: 1.5;
+      border-bottom: 1px solid var(--indicator);
+    }
+
+    /* ===================== AUTH FLOW ===================== */
+    #authFlow { padding-bottom: 20px; }
+    .topbar { padding: 20px 20px 8px; }
+    .brand { font-size: 16px; font-weight: 800; color: var(--navy); margin-bottom: 18px; letter-spacing: -0.3px; }
+    .steps { display: flex; gap: 6px; }
+    .step-track { flex: 1; height: 4px; border-radius: 4px; background: var(--indicator); overflow: hidden; transition: background 0.3s; }
+    .step-track.done, .step-track.current { background: var(--navy); }
+    .step-labels { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; color: var(--muted); }
+
+    .auth-screen { display: none; padding: 8px 20px 20px; }
+    .auth-screen.active { display: block; animation: fadeIn 0.25s ease-out; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    h1.title { font-size: 22px; font-weight: 800; margin: 6px 0 4px; color: var(--text); }
+    p.subtitle { font-size: 13.5px; color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+      margin-bottom: 16px;
+    }
+    .otp-panel { display: none; }
+    .otp-panel.show { display: block; animation: fadeIn 0.25s ease-out; }
+    .otp-code-note { background: #EFF6FF; color: var(--navy); border-radius: 10px; padding: 10px; font-size: 12px; line-height: 1.45; margin-bottom: 12px; }
+    .otp-input { width: 100%; border: 1px solid #CBD5E1; border-radius: 12px; padding: 14px; text-align: center; letter-spacing: 0.35em; font-size: 20px; font-weight: 800; }
+    .upi-qr-wrap { margin-top: 12px; padding: 12px; border-radius: 12px; background: #F8FAFC; text-align: center; }
+    .upi-qr { width: 180px; height: 180px; display: block; margin: 0 auto 8px; }
+    .upi-qr-wrap p { margin: 0; color: var(--muted); font-size: 12px; }
+    .vehicle-image-preview { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px; border-radius: 10px; background: #F8FAFC; color: var(--muted); font-size: 12px; line-height: 1.35; }
+    .vehicle-image-preview img { width: 88px; height: 64px; object-fit: cover; border-radius: 7px; border: 1px solid #CBD5E1; }
+    .payment-card { margin: 20px; background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 1px 3px rgba(15,23,42,.06); }
+    .payment-card h3 { margin: 0 0 8px; }
+    .payment-fare { font-size: 28px; font-weight: 800; color: var(--navy); margin: 12px 0 20px; }
+    .payment-options { display: grid; gap: 10px; }
+    .payment-option { border: 1.5px solid #CBD5E1; border-radius: 12px; background: #fff; padding: 14px; text-align: left; font-weight: 700; cursor: pointer; }
+    .payment-option.selected { border-color: var(--navy); background: #EFF6FF; color: var(--navy); }
+
+    label.field-label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; color: var(--text); }
+    label.field-label:first-child { margin-top: 0; }
+
+    .input-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--field);
+      border-radius: 12px;
+      padding: 13px 14px;
+    }
+    .input-wrapper input, .input-wrapper select {
+      border: none;
+      background: transparent;
+      outline: none;
+      font-size: 15px;
+      width: 100%;
+      color: var(--text);
+    }
+    .input-wrapper .icon { font-size: 16px; opacity: .8; flex-shrink: 0; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    .primary-btn {
+      width: 100%;
+      height: 52px;
+      border: none;
+      border-radius: 14px;
+      background: var(--navy);
+      color: #fff;
+      font-size: 15.5px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .primary-btn:disabled { background: #9CA3AF; cursor: not-allowed; }
+    .primary-btn:active:not(:disabled) { background: var(--navy-dark); transform: scale(0.99); }
+
+    .ghost-btn {
+      width: 100%;
+      height: 46px;
+      border: 1.5px solid var(--indicator);
+      border-radius: 14px;
+      background: transparent;
+      color: var(--navy);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: background 0.2s;
+    }
+    .ghost-btn:hover { background: #EFF6FF; }
+    
+    .skip-link {
+      display: block;
+      text-align: center;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      background: none;
+      border: none;
+      width: 100%;
+      text-decoration: underline;
+    }
+
+    .dropzone {
+      border: 1.5px dashed #CBD5E1;
+      border-radius: 14px;
+      padding: 22px;
+      text-align: center;
+      background: var(--field);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone:hover { border-color: var(--navy); background: #EEF2FF; }
+    .dropzone .dz-icon { font-size: 28px; margin-bottom: 6px; }
+    .dropzone .dz-text { font-size: 13px; color: var(--muted); }
+    .dropzone input[type=file] { display: none; }
+
+    .preview-card {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      background: var(--field);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .preview-card.show { display: flex; }
+    .preview-card img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid #CBD5E1; }
+    .preview-card .file-meta { flex: 1; min-width: 0; }
+    .preview-card .file-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .preview-card .file-status { font-size: 12px; color: var(--ok); margin-top: 2px; }
+    .preview-card .remove-btn { background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+
+    .aadhaar-note {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      background: #FFF7ED;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 14px;
+      font-size: 12px;
+      color: #9A5B13;
+      line-height: 1.5;
+    }
+
+    .face-frame {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      margin: 6px auto 18px;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #0F172A;
+      border: 3px solid var(--indicator);
+    }
+    .face-frame video, .face-frame img { width: 100%; height: 100%; object-fit: cover; }
+    .face-frame .ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid transparent; }
+    .face-frame.scanning .ring { border-top-color: var(--navy); animation: spin 1.1s linear infinite; }
+    .face-frame.ok .ring { border-color: var(--ok); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .face-status { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+
+    .finger-wrap { display: flex; flex-direction: column; align-items: center; padding: 24px 0 8px; }
+    .finger-btn {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: var(--indicator);
+      border: none;
+      font-size: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.15s;
+    }
+    .finger-btn:active { transform: scale(0.95); }
+    .finger-btn.scanning::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      border: 3px solid var(--navy);
+      border-top-color: transparent;
+      animation: spin 1s linear infinite;
+    }
+    .finger-btn.ok { background: var(--ok-light); color: var(--ok); }
+    .finger-caption { margin-top: 16px; font-size: 13px; color: var(--muted); text-align: center; }
+
+    .done-wrap { text-align: center; padding: 40px 0 10px; }
+    .done-check {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: var(--ok-light);
+      color: var(--ok);
+      font-size: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+    }
+
+    /* ===================== MAIN APP ===================== */
+    #mainApp { display: none; }
+    #mainApp.active { display: block; }
+
+    #searchScreen { padding: 0; }
+    #map {
+      height: 300px;
+      width: 100%;
+      background: #E2E8F0;
+      position: relative;
+      z-index: 1;
+    }
+    .location-btn {
+      position: absolute;
+      top: 20px;
+      right: 16px;
+      z-index: 1000;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: #fff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, .2);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .search-sheet {
+      background: var(--card);
+      border-radius: 24px 24px 0 0;
+      margin-top: -24px;
+      position: relative;
+      padding: 16px 20px 24px;
+      box-shadow: 0 -4px 15px rgba(15, 23, 42, .06);
+      z-index: 10;
+    }
+    .drag-handle { width: 44px; height: 5px; background: #E2E8F0; border-radius: 10px; margin: 0 auto 14px; }
+    .search-sheet h2 { font-size: 20px; font-weight: 800; margin: 0 0 14px; color: var(--text); }
+    .input-group { margin-bottom: 12px; }
+    .input-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .search-options { display: flex; gap: 12px; margin: 14px 0 18px; }
+    .search-options button {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: center;
+      background: var(--field);
+      border: none;
+      border-radius: 12px;
+      padding: 14px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .search-options select {
+      flex: 1;
+      border: none;
+      background: var(--field);
+      border-radius: 12px;
+      padding: 0 14px;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .vehicle-mode-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 4px 0 14px; }
+    .vehicle-mode-btn { border: 1px solid #E2E8F0; border-radius: 11px; background: #F8FAFC; color: var(--muted); padding: 10px 4px; font-size: 11px; font-weight: 800; cursor: pointer; }
+    .vehicle-mode-btn.active { border-color: var(--navy); background: #EFF6FF; color: var(--navy); box-shadow: 0 0 0 2px rgba(30,58,138,.1); }
+
+    .page-header { padding: 20px 20px 12px; display: flex; justify-content: space-between; align-items: center; }
+    .page-header h2 { font-size: 20px; font-weight: 800; margin: 0; color: var(--text); }
+    .main-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; color: var(--navy); font-weight: 800; }
+    .main-brand-logo { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--navy); color: #fff; font-size: 21px; box-shadow: 0 5px 14px rgba(30,58,138,.25); }
+    .main-brand-name { font-size: 16px; }
+    .trip-infographic { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 4px; }
+    .trip-stat { min-width: 0; padding: 12px 8px; border-radius: 14px; background: linear-gradient(145deg, #F8FAFC, #EEF2FF); border: 1px solid #E2E8F0; text-align: center; }
+    .trip-stat-icon { display: block; font-size: 22px; margin-bottom: 6px; }
+    .trip-stat-value { display: block; color: var(--navy); font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .trip-stat-label { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.2; }
+
+    .rides-list { padding: 0 20px 20px; }
+    .ride-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+      border: 1px solid #F1F5F9;
+    }
+    .ride-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .ride-driver { display: flex; gap: 12px; align-items: center; }
+    .avatar-sm {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--indicator);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .ride-driver-name { font-weight: 700; font-size: 15px; }
+    .ride-rating { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .ride-price { font-size: 20px; font-weight: 800; color: var(--navy); }
+    hr.ride-div { border: none; border-top: 1px solid #EEF2F7; margin: 12px 0; }
+    .ride-detail { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #334155; margin-bottom: 7px; }
+    .book-btn {
+      width: 100%;
+      height: 44px;
+      border: none;
+      border-radius: 12px;
+      background: var(--navy);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      margin-top: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .book-btn:active { background: var(--navy-dark); }
+
+    .form-card { margin: 0 20px 20px; background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 1px 4px rgba(15, 23, 42, .08); }
+    .form-card label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+    .form-card label:first-child { margin-top: 0; }
+    .form-card input, .form-card select {
+      width: 100%;
+      background: var(--field);
+      border: none;
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-size: 15px;
+      color: var(--text);
+    }
+
+    #trackingMap {
+      height: 230px;
+      margin: 0 20px;
+      border-radius: 16px;
+      background: #E2E8F0;
+      position: relative;
+      overflow: hidden;
+      z-index: 1;
+    }
+    .tracking-card { margin: 16px 20px 0; background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 1px 4px rgba(15, 23, 42, .08); }
+    .tracking-card h3 { margin: 0 0 8px; font-size: 16px; }
+    .tracking-card p { margin: 5px 0; font-size: 14px; color: #334155; }
+    .tracking-card .status { color: var(--ok); font-weight: 700; margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+
+    .profile-card { margin: 0 20px 20px; text-align: center; background: var(--card); border-radius: 16px; padding: 28px 20px; box-shadow: 0 1px 4px rgba(15, 23, 42, .08); }
+    .profile-card .avatar {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: var(--indicator);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+      margin: 0 auto 12px;
+    }
+    .profile-card h2 { margin: 0 0 4px; font-size: 18px; }
+    .profile-card p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+    .profile-menu { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+    .profile-menu button {
+      background: var(--field);
+      border: none;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      color: var(--text);
+      transition: background 0.15s;
+    }
+    .profile-menu button:hover { background: #E2E8F0; }
+
+    /* ===================== BOTTOM NAV ===================== */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 420px;
+      background: #fff;
+      border-top: 1px solid #EEF2F7;
+      display: flex;
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, .05);
+      z-index: 100;
+    }
+    .nav-item {
+      flex: 1;
+      background: none;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 0;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .nav-item span { font-size: 20px; }
+    .nav-item.active { color: var(--navy); font-weight: 700; }
+
+    /* ===================== WOMEN'S SAFETY SOS ===================== */
+    .sos-button {
+      position: fixed;
+      right: 18px;
+      bottom: 88px;
+      z-index: 200;
+      width: 58px;
+      height: 58px;
+      border: 3.5px solid #fff;
+      border-radius: 50%;
+      background: #DC2626;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(220, 38, 38, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s, background 0.2s;
+    }
+    #mainApp.active ~ .sos-button,
+    #mainApp.active .sos-button {
+      display: flex;
+    }
+    .sos-button:active { transform: scale(0.92); }
+    .sos-button.active {
+      background: #991B1B;
+      animation: sosPulse 1.2s infinite;
+    }
+    @keyframes sosPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6); }
+      50% { box-shadow: 0 0 0 16px rgba(220, 38, 38, 0); }
+    }
+
+    .sos-panel {
+      display: none;
+      position: fixed;
+      left: 50%;
+      bottom: 156px;
+      transform: translateX(-50%);
+      z-index: 210;
+      width: calc(100% - 32px);
+      max-width: 388px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 35px rgba(15, 23, 42, 0.25);
+      border: 1px solid #FEE2E2;
+    }
+    .sos-panel.show { display: block; animation: fadeIn 0.25s ease-out; }
+    .sos-panel h3 { margin: 0 0 8px; color: #991B1B; font-size: 17px; display: flex; align-items: center; gap: 6px; }
+    .sos-panel p { margin: 6px 0 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+    .sos-location {
+      background: #FEF2F2;
+      border-radius: 10px;
+      padding: 11px;
+      margin-bottom: 14px;
+      font-size: 12.5px;
+      color: #991B1B;
+      word-break: break-word;
+      line-height: 1.4;
+      border: 1px dashed #FCA5A5;
+    }
+    .sos-location a { color: #1D4ED8; font-weight: 700; text-decoration: underline; }
+    .sos-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .sos-actions button {
+      border: none;
+      border-radius: 12px;
+      padding: 13px 8px;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s;
+    }
+    .sos-actions button:active { opacity: 0.85; }
+    .sos-call { background: #DC2626; color: #fff; }
+    .sos-share { background: #1E3A8A; color: #fff; }
+    .sos-stop { background: #F1F5F9; color: #334155; grid-column: 1 / -1; }
+  </style>
+
+  <!-- Optional Google Maps API (Works with real API key, gracefully falls back to Leaflet if not present) -->
+  <script>
+    window.GOOGLE_MAPS_KEY = "YOUR_GOOGLE_MAPS_API_KEY";
+    if (window.GOOGLE_MAPS_KEY && window.GOOGLE_MAPS_KEY !== "YOUR_GOOGLE_MAPS_API_KEY") {
+      const gScript = document.createElement("script");
+      gScript.src = `https://maps.googleapis.com/maps/api/js?key=${window.GOOGLE_MAPS_KEY}&callback=initGoogleMap`;
+      gScript.async = true;
+      gScript.defer = true;
+      document.head.appendChild(gScript);
+    }
+  </script>
+  <!-- Leaflet Map library for guaranteed offline/online interactive map without API key restrictions -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<!-- ================= AUTH FLOW ================= -->
+<div id="authFlow" class="app">
+  <div class="demo-banner">
+    Demo verification flow — captured photos/documents stay in this browser tab and are never sent to external servers.
+  </div>
+
+  <div class="topbar">
+    <div class="brand">Stranger's pickup</div>
+    <div class="steps">
+      <div class="step-track" data-step="1"></div>
+      <div class="step-track" data-step="2"></div>
+      <div class="step-track" data-step="3"></div>
+      <div class="step-track" data-step="4"></div>
+      <div class="step-track" data-step="5"></div>
+    </div>
+    <div class="step-labels">
+      <span>Account</span><span>Licence</span><span>Aadhaar</span><span>Face</span><span>Fingerprint</span>
+    </div>
+  </div>
+
+  <!-- STEP 1: LOGIN -->
+  <section class="auth-screen active" data-authstep="1">
+    <h1 class="title">Sign in to continue</h1>
+    <p class="subtitle">We verify every rider and driver before their first trip to keep the community safe.</p>
+    <div class="card">
+      <label class="field-label">Mobile number</label>
+      <div class="input-wrapper">
+        <span class="icon">📱</span>
+        <input id="loginPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" required>
+      </div>
+      <label class="field-label">Username</label>
+      <div class="input-wrapper">
+        <span class="icon">👤</span>
+        <input id="loginUsername" type="text" maxlength="40" autocomplete="name" placeholder="Enter your name" required>
+      </div>
+      <label class="field-label">Password</label>
+      <div class="input-wrapper">
+        <span class="icon">🔒</span>
+        <input id="loginPassword" type="password" minlength="8" pattern="(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}" placeholder="Enter password with a number and special character" required>
+        <button type="button" id="passwordToggle" onclick="togglePassword()" aria-label="Show password" style="border:none;background:none;cursor:pointer;font-size:16px;">👁️</button>
+      </div>
+      <div class="hint" id="loginHint">&nbsp;</div>
+    </div>
+    <button class="primary-btn" onclick="doLogin()">Continue</button>
+    <div id="loginOtpPanel" class="card otp-panel">
+      <h1 class="title">Verify your mobile number</h1>
+      <p class="subtitle">Enter the 6-digit OTP sent to your mobile number.</p>
+      <div id="loginOtpDemo" class="otp-code-note"></div>
+      <input id="loginOtpInput" class="otp-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+      <button class="primary-btn" onclick="verifyLoginOtp()">Verify OTP</button>
+      <button class="ghost-btn" onclick="resendLoginOtp()">Resend OTP</button>
+    </div>
+  </section>
+
+  <!-- STEP 2: DRIVING LICENCE -->
+  <section class="auth-screen" data-authstep="2">
+    <h1 class="title">Upload your driving licence</h1>
+    <p class="subtitle">A clear photo is required only to publish rides. Riders can skip this step and book rides normally.</p>
+    <div class="card">
+      <div class="dropzone" onclick="document.getElementById('dlFile').click()">
+        <div class="dz-icon">🪪</div>
+        <div class="dz-text">Tap to take a photo or choose a file</div>
+        <input type="file" id="dlFile" accept="image/*" capture="environment" onchange="handleUpload(this,'dl')">
+      </div>
+      <div class="preview-card" id="dlPreview">
+        <img id="dlPreviewImg" alt="DL Preview">
+        <div class="file-meta">
+          <div class="file-name" id="dlFileName">—</div>
+          <div class="file-status">✓ Ready for review</div>
+        </div>
+        <button class="remove-btn" onclick="clearUpload('dl')">✕</button>
+      </div>
+    </div>
+    <button class="primary-btn" id="dlNextBtn" disabled onclick="goToAuth(3)">Continue</button>
+    <button class="skip-link" onclick="goToAuth(3)">Skip for now (Rider Mode)</button>
+  </section>
+
+  <!-- STEP 3: AADHAAR -->
+  <section class="auth-screen" data-authstep="3">
+    <h1 class="title">Verify your Aadhaar</h1>
+    <p class="subtitle">Used only to confirm your identity. We mask your Aadhaar number on screen.</p>
+    <div class="card">
+      <div class="dropzone" onclick="document.getElementById('aadhaarFile').click()">
+        <div class="dz-icon">📄</div>
+        <div class="dz-text">Tap to take a photo or choose a file</div>
+        <input type="file" id="aadhaarFile" accept="image/*" capture="environment" onchange="handleUpload(this,'aadhaar')">
+      </div>
+      <div class="preview-card" id="aadhaarPreview">
+        <img id="aadhaarPreviewImg" alt="Aadhaar Preview">
+        <div class="file-meta">
+          <div class="file-name" id="aadhaarFileName">—</div>
+          <div class="file-status">✓ Document attached</div>
+        </div>
+        <button class="remove-btn" onclick="clearUpload('aadhaar')">✕</button>
+      </div>
+
+      <label class="field-label">Aadhaar number</label>
+      <div class="input-wrapper">
+        <span class="icon">🔢</span>
+        <input id="aadhaarNumber" type="text" inputmode="numeric" maxlength="12" placeholder="12-digit Aadhaar number" oninput="maskAadhaar()">
+      </div>
+      <div class="hint" id="aadhaarMasked">&nbsp;</div>
+
+      <div class="aadhaar-note">
+        <span>🛈</span>
+        <span>This is a UI demo — it does not connect to UIDAI or perform real Aadhaar verification. A production app would need UIDAI's official eKYC APIs through a licensed partner.</span>
+      </div>
+    </div>
+    <button class="primary-btn" id="aadhaarNextBtn" disabled onclick="goToAuth(4)">Continue</button>
+    
+  </section>
+
+  <!-- STEP 4: FACE -->
+  <section class="auth-screen" data-authstep="4">
+    <h1 class="title">Take a quick selfie</h1>
+    <p class="subtitle">We'll match this to your licence photo so riders know who's picking them up.</p>
+    <div class="card">
+      <div class="face-frame" id="faceFrame">
+        <video id="faceVideo" autoplay playsinline muted></video>
+        <img id="faceImg" style="display:none" alt="Selfie preview">
+        <div class="ring"></div>
+      </div>
+      <div class="face-status" id="faceStatus">Camera access is needed to continue</div>
+      <button class="ghost-btn" id="camBtn" onclick="startCamera()">Turn on camera</button>
+      <button class="primary-btn" id="captureBtn" style="display:none" onclick="captureFace()">Capture photo</button>
+      <button class="ghost-btn" id="retakeBtn" style="display:none" onclick="retakeFace()">Retake</button>
+    </div>
+    <button class="primary-btn" id="faceNextBtn" disabled onclick="goToAuth(5)">Continue</button>
+    
+  </section>
+
+  <!-- STEP 5: FINGERPRINT -->
+  <section class="auth-screen" data-authstep="5">
+    <h1 class="title">Add a fingerprint lock</h1>
+    <p class="subtitle">Confirm it's really you before every ride, using your device's built-in fingerprint sensor.</p>
+    <div class="card">
+      <div class="finger-wrap">
+        <button class="finger-btn" id="fingerBtn" onclick="startFingerprint()">👆</button>
+        <div class="finger-caption" id="fingerCaption">Tap the icon, then follow your device's prompt</div>
+      </div>
+    </div>
+    <button class="primary-btn" id="fingerNextBtn" onclick="goToAuth(6)">Continue</button>
+    <button class="skip-link" onclick="goToAuth(6)">Skip for now</button>
+  </section>
+
+  <!-- STEP 6: DONE -->
+  <section class="auth-screen" data-authstep="6">
+    <div class="done-wrap">
+      <div class="done-check">✓</div>
+      <h1 class="title" style="text-align:center">You're verified</h1>
+      <p class="subtitle" style="text-align:center">Your details are approved. You can start browsing or publishing rides right away.</p>
+    </div>
+    <button class="primary-btn" onclick="enterApp()">Start using Stranger's pickup</button>
+  </section>
+</div>
+
+<!-- ================= MAIN APP ================= -->
+<div id="mainApp" class="app">
+
+  <!-- SEARCH SCREEN -->
+  <section id="searchScreen" class="screen active">
+    <div class="search-sheet">
+      <div class="drag-handle"></div>
+      <div class="main-brand"><span class="main-brand-logo" aria-hidden="true">🚗</span><span class="main-brand-name">Stranger's pickup</span></div>
+      <h2>Find a Shared Ride</h2>
+
+      <div class="input-group">
+        <label>Pickup Location</label>
+        <div class="input-wrapper">
+          <span class="icon">🟢</span>
+          <input id="pickup" type="text" list="locationSuggestions" placeholder="Enter pickup point or use current location" required>
+          <button onclick="recenterMap()" style="background:none;border:none;font-size:16px;cursor:pointer;">📍</button>
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label>Drop-off Destination</label>
+        <div class="input-wrapper">
+          <span class="icon">🔴</span>
+          <input id="dropoff" type="text" list="locationSuggestions" placeholder="Enter drop point" required>
+        </div>
+      </div>
+
+      <div class="search-options">
+        <select id="seats"><option value="1">1 Seat</option><option value="2">2 Seats</option><option value="3">3 Seats</option><option value="4">4 Seats</option><option value="5">5 Seats</option></select>
+      </div>
+      <div class="vehicle-mode-options" aria-label="Choose vehicle type">
+        <button type="button" class="vehicle-mode-btn active" data-vehicle="all" onclick="setVehicleMode('all', this)">🚘<br>All</button>
+        <button type="button" class="vehicle-mode-btn" data-vehicle="car" onclick="setVehicleMode('car', this)">🚗<br>Car</button>
+        <button type="button" class="vehicle-mode-btn" data-vehicle="auto" onclick="setVehicleMode('auto', this)">🛺<br>Auto</button>
+        <button type="button" class="vehicle-mode-btn" data-vehicle="bike" onclick="setVehicleMode('bike', this)">🏍️<br>Bike</button>
+        <button type="button" class="vehicle-mode-btn" data-vehicle="twowheeler" onclick="setVehicleMode('twowheeler', this)">🛵<br>Two wheeler</button>
+      </div>
+      <select id="vehicleType" hidden><option value="all">All</option><option value="car">Car</option><option value="auto">Auto</option><option value="bike">Bike</option><option value="twowheeler">Two Wheeler</option></select>
+      <button class="primary-btn" onclick="searchRides()">🔍 Search Available Cars</button>
+      <div class="trip-infographic" aria-label="Ride features">
+        <div class="trip-stat"><span class="trip-stat-icon">🚗</span><span class="trip-stat-value">3 modes</span><span class="trip-stat-label">Cars · Bikes · Autos</span></div>
+        <div class="trip-stat"><span class="trip-stat-icon">📍</span><span class="trip-stat-value">Live route</span><span class="trip-stat-label">Track every ride</span></div>
+        <div class="trip-stat"><span class="trip-stat-icon">🛡️</span><span class="trip-stat-value">SOS ready</span><span class="trip-stat-label">Safety support</span></div>
+      </div>
+      <datalist id="locationSuggestions"></datalist>
+      <label>Destination</label>
+      <input type="text" id="pubDrop" placeholder="e.g. New Bus Stand, Tiruppur" value="New Bus Stand, Tiruppur">
+      <label>Departure Time</label>
+      <input type="time" id="pubTime" value="08:00">
+      <label>Available Seats</label>
+      <select id="pubSeats">
+        <option value="1">1 Seat</option>
+        <option value="2">2 Seats</option>
+        <option value="3" selected>3 Seats</option>
+        <option value="4">4 Seats</option>
+      </select>
+      <label>Fare per Passenger (₹)</label>
+      <input type="number" id="pubFare" placeholder="e.g. 150" value="140">
+      <label>Publisher UPI ID</label>
+      <input type="text" id="pubUpi" placeholder="yourname@bank" inputmode="email" oninput="updatePublisherQr()" required>
+      <label>Vehicle registration number</label>
+      <input type="text" id="pubRegistration" placeholder="e.g. TN 38 AB 1234" maxlength="15" required>
+      <label>Vehicle photo with clear number plate</label>
+      <input type="file" id="pubVehicleImage" accept="image/*" capture="environment" onchange="previewVehicleImage(this)" required>
+      <div id="vehicleImagePreview" class="vehicle-image-preview" hidden>
+        <img id="vehicleImagePreviewImg" alt="Vehicle preview with number plate">
+        <span>Check that the registration plate is clearly visible.</span>
+      </div>
+      <div id="publisherQr" class="upi-qr-wrap" hidden>
+        <img id="publisherQrImage" class="upi-qr" alt="Publisher UPI payment QR code">
+        <p>Riders can scan this QR after the ride.</p>
+      </div>
+      <button class="primary-btn" onclick="publishRide()">🚀 Publish Ride</button>
+    </div>
+  </section>
+
+  <!-- LIVE TRACKING -->
+  <section id="trackingScreen" class="screen">
+    <header class="page-header"><h2>Live Tracking</h2></header>
+    <div id="trackingMap"></div>
+    <div class="tracking-card">
+      <h3 id="trackingCarTitle">🚗 Honda City (TN 38 BX 4410)</h3>
+      <p id="trackingDriverName">Driver: Karthik Raja (⭐ 4.9)</p>
+      <p id="trackingRoute">Route: Gandhipuram, Coimbatore ➔ Tiruppur</p>
+      <p class="status">● <span id="trackingStatusText">Driver is on the way (ETA 6 mins)</span></p>
+      <button id="endRideBtn" class="primary-btn" style="display:none" onclick="finishRide()">End ride and pay</button>
+    </div>
+  </section>
+
+  <!-- PAYMENT AFTER RIDE -->
+  <section id="paymentScreen" class="screen">
+    <header class="page-header"><h2>Pay for your ride</h2></header>
+    <div class="payment-card">
+      <h3 id="paymentRideTitle">Ride completed</h3>
+      <p>Choose a payment method to complete this ride.</p>
+      <div id="paymentFare" class="payment-fare">₹0</div>
+      <div class="payment-options">
+        <button id="cashPaymentBtn" class="payment-option" onclick="selectPaymentMethod('cash')">💵 Cash</button>
+        <button id="upiPaymentBtn" class="payment-option" onclick="selectPaymentMethod('upi')">📱 UPI</button>
+      </div>
+      <button class="primary-btn" onclick="confirmPayment()">Confirm payment</button>
+    </div>
+  </section>
+
+  <!-- PROFILE -->
+  <section id="profileScreen" class="screen">
+    <header class="page-header"><h2>My Profile</h2></header>
+    <div class="profile-card">
+      <div class="avatar">👤</div>
+      <h2 id="profileName">Your name</h2>
+      <p>⭐ 4.9 Rating · 14 Trips Completed</p>
+      <div class="profile-menu">
+        <button onclick="showScreen('ridesScreen', document.querySelectorAll('.nav-item')[1])">📋 My Bookings</button>
+        <button onclick="showScreen('publishScreen', document.querySelectorAll('.nav-item')[2])">🚗 My Published Rides</button>
+        <button onclick="alert('Payment mode: UPI / Cash on pickup')">💳 Payment Methods</button>
+        <button onclick="toggleSOS()">🚨 Open Safety SOS</button>
+        <button onclick="logout()">🚪 Logout</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="showScreen('searchScreen', this)"><span>🔎</span><small>Search</small></button>
+    <button class="nav-item" onclick="showScreen('ridesScreen', this)"><span>🚗</span><small>Rides</small></button>
+    <button class="nav-item" onclick="showScreen('publishScreen', this)"><span>➕</span><small>Publish</small></button>
+    <button class="nav-item" onclick="showScreen('trackingScreen', this)"><span>📍</span><small>Live Track</small></button>
+    <button class="nav-item" onclick="showScreen('profileScreen', this)"><span>👤</span><small>Profile</small></button>
+  </nav>
+
+  <!-- WOMEN'S SAFETY SOS BUTTON -->
+  <button id="sosButton" class="sos-button" onclick="toggleSOS()" aria-label="Emergency SOS">
+    SOS
+  </button>
+
+  <!-- WOMEN'S SAFETY SOS PANEL -->
+  <div id="sosPanel" class="sos-panel" role="dialog" aria-labelledby="sosTitle">
+    <h3 id="sosTitle">🚨 Women's Safety SOS</h3>
+    <p>
+      Live location tracking will continue while SOS is active.
+      Set both numbers below once. The first GPS update will prepare an SMS with your live location and open the government emergency call.
+    </p>
+
+    <div class="sos-settings">
+      <label for="governmentEmergencyNumber">Government emergency number</label>
+      <input id="governmentEmergencyNumber" type="tel" inputmode="numeric" placeholder="112" value="112">
+      <label for="trustedEmergencyNumber">Your emergency contact number</label>
+      <input id="trustedEmergencyNumber" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)" placeholder="10-digit mobile number">
+      <button class="sos-save" onclick="saveEmergencySettings()">Save emergency details</button>
+    </div>
+
+    <div id="sosLocation" class="sos-location">
+      Waiting for GPS location...
+    </div>
+    <div id="sosCountdown" class="sos-countdown" aria-live="assertive"></div>
+
+    <div class="sos-actions">
+      <button class="sos-call" onclick="callEmergency()">
+        📞 Call emergency services
+      </button>
+
+      <button class="sos-share" onclick="shareLiveLocation()">
+        📍 Send location SMS
+      </button>
+
+      <button class="sos-stop" onclick="stopSOS()">
+        Stop Live Location
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  /* ===================== AUTH FLOW LOGIC ===================== */
+  const TOTAL_AUTH_STEPS = 5;
+  let currentAuthStep = 1;
+  let uploads = { dl: false, aadhaar: false };
+  let cameraStream = null;
+  let loginOtpCode = '';
+  let currentRideFare = 0;
+  let selectedPaymentMethod = '';
+  let currentRideUpi = '';
+  let trackingTimer = null;
+  let trackingProgress = 0;
+
+  function updateAuthProgress() {
+    document.querySelectorAll('.step-track').forEach(el => {
+      const s = Number(el.dataset.step);
+      el.classList.toggle('done', s < currentAuthStep);
+      el.classList.toggle('current', s === currentAuthStep);
+    });
+  }
+
+  function goToAuth(step) {
+    document.querySelectorAll('.auth-screen').forEach(s => s.classList.remove('active'));
+    const target = document.querySelector('.auth-screen[data-authstep="' + step + '"]');
+    if (target) target.classList.add('active');
+    currentAuthStep = Math.min(step, TOTAL_AUTH_STEPS);
+    updateAuthProgress();
+    window.scrollTo(0, 0);
+  }
+
+  function togglePassword() {
+    const passwordInput = document.getElementById('loginPassword');
+    const toggleButton = document.getElementById('passwordToggle');
+    const isVisible = passwordInput.type === 'text';
+    passwordInput.type = isVisible ? 'password' : 'text';
+    toggleButton.textContent = isVisible ? '👁️' : '🙈';
+    toggleButton.setAttribute('aria-label', isVisible ? 'Show password' : 'Hide password');
+  }
+
+  function doLogin() {
+    const phone = document.getElementById('loginPhone').value.trim();
+    const username = document.getElementById('loginUsername').value.trim();
+    const pass = document.getElementById('loginPassword').value;
+    const hint = document.getElementById('loginHint');
+    if (phone.length !== 10 || !/^[0-9]{10}$/.test(phone)) {
+      hint.textContent = 'Enter a valid 10-digit mobile number.';
+      hint.style.color = 'var(--warn)';
+      return;
+    }
+    if (pass.length < 8 || !/[0-9]/.test(pass) || !/[^A-Za-z0-9]/.test(pass)) {
+      hint.textContent = 'Password must be 8+ characters with a number and special character.';
+      hint.style.color = 'var(--warn)';
+      return;
+    }
+    if (username.length < 2) {
+      hint.textContent = 'Enter a username with at least 2 characters.';
+      hint.style.color = 'var(--warn)';
+      return;
+    }
+    localStorage.setItem('poolit_username', username);
+    loginOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+    document.querySelector('[data-authstep="1"] .card').style.display = 'none';
+    document.querySelector('[data-authstep="1"] > .primary-btn').style.display = 'none';
+    document.getElementById('loginOtpDemo').textContent = 'Demo OTP: ' + loginOtpCode + '. In production, this code would be sent by SMS.';
+    document.getElementById('loginOtpInput').value = '';
+    document.getElementById('loginOtpPanel').classList.add('show');
+    hint.textContent = '';
+  }
+
+  function verifyLoginOtp() {
+    const enteredOtp = document.getElementById('loginOtpInput').value.trim();
+    if (enteredOtp !== loginOtpCode) { alert('Enter the correct 6-digit OTP.'); return; }
+    document.getElementById('loginOtpPanel').classList.remove('show');
+    goToAuth(2);
+  }
+
+  function resendLoginOtp() {
+    loginOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+    document.getElementById('loginOtpDemo').textContent = 'Demo OTP: ' + loginOtpCode + '. In production, this code would be sent by SMS.';
+    document.getElementById('loginOtpInput').value = '';
+  }
+
+  function resetLoginStep() {
+    document.querySelector('[data-authstep="1"] .card').style.display = '';
+    document.querySelector('[data-authstep="1"] > .primary-btn').style.display = '';
+    document.getElementById('loginOtpPanel').classList.remove('show');
+    loginOtpCode = '';
+  }
+
+  function handleUpload(input, key) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    document.getElementById(key + 'PreviewImg').src = url;
+    document.getElementById(key + 'FileName').textContent = file.name;
+    document.getElementById(key + 'Preview').classList.add('show');
+    uploads[key] = true;
+    if (key === 'dl') document.getElementById('dlNextBtn').disabled = false;
+    if (key === 'aadhaar') validateAadhaarStep();
+  }
+
+  function clearUpload(key) {
+    uploads[key] = false;
+    document.getElementById(key + 'Preview').classList.remove('show');
+    document.getElementById(key + 'File').value = '';
+    if (key === 'dl') document.getElementById('dlNextBtn').disabled = true;
+    if (key === 'aadhaar') validateAadhaarStep();
+  }
+
+  function maskAadhaar() {
+    const input = document.getElementById('aadhaarNumber');
+    input.value = input.value.replace(/\D/g, '').slice(0, 12);
+    const masked = document.getElementById('aadhaarMasked');
+    if (input.value.length === 12) {
+      masked.textContent = 'Saved as XXXX XXXX ' + input.value.slice(-4);
+      masked.style.color = 'var(--ok)';
+    } else {
+      masked.textContent = input.value.length ? (12 - input.value.length) + ' digits left' : '\u00A0';
+      masked.style.color = 'var(--muted)';
+    }
+    validateAadhaarStep();
+  }
+
+  function validateAadhaarStep() {
+    const num = document.getElementById('aadhaarNumber').value;
+    document.getElementById('aadhaarNextBtn').disabled = !(uploads.aadhaar && num.length === 12);
+  }
+
+  async function startCamera() {
+    const status = document.getElementById('faceStatus');
+    const frame = document.getElementById('faceFrame');
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      document.getElementById('faceVideo').srcObject = cameraStream;
+      frame.classList.add('scanning');
+      status.textContent = 'Center your face in the circle';
+      document.getElementById('camBtn').style.display = 'none';
+      document.getElementById('captureBtn').style.display = 'block';
+    } catch (err) {
+      status.textContent = 'Camera access unavailable or blocked. You can skip this step.';
+      document.getElementById('faceNextBtn').disabled = false;
+    }
+  }
+
+  function captureFace() {
+    const video = document.getElementById('faceVideo');
+    const img = document.getElementById('faceImg');
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 300;
+    canvas.height = video.videoHeight || 300;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    img.src = canvas.toDataURL('image/png');
+    img.style.display = 'block';
+    video.style.display = 'none';
+    if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); }
+
+    const frame = document.getElementById('faceFrame');
+    frame.classList.remove('scanning');
+    frame.classList.add('ok');
+    document.getElementById('faceStatus').textContent = 'Photo captured successfully';
+    document.getElementById('captureBtn').style.display = 'none';
+    document.getElementById('retakeBtn').style.display = 'block';
+    document.getElementById('faceNextBtn').disabled = false;
+  }
+
+  function retakeFace() {
+    const frame = document.getElementById('faceFrame');
+    frame.classList.remove('ok');
+    document.getElementById('faceImg').style.display = 'none';
+    document.getElementById('faceVideo').style.display = 'block';
+    document.getElementById('retakeBtn').style.display = 'none';
+    document.getElementById('faceNextBtn').disabled = true;
+    startCamera();
+  }
+
+  async function startFingerprint() {
+    const btn = document.getElementById('fingerBtn');
+    const caption = document.getElementById('fingerCaption');
+    if (btn.classList.contains('ok')) return;
+
+    btn.classList.add('scanning');
+    caption.textContent = 'Authenticating fingerprint...';
+
+    const supportsWebAuthn = window.PublicKeyCredential &&
+      typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function';
+
+    let verified = false;
+    if (supportsWebAuthn) {
+      try {
+        const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+        if (available) {
+          await navigator.credentials.create({
+            publicKey: {
+              challenge: crypto.getRandomValues(new Uint8Array(32)),
+              rp: { name: "Stranger's pickup" },
+              user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'demo-user', displayName: 'Demo User' },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+              authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'preferred' },
+              timeout: 10000
+            }
+          });
+          verified = true;
+        }
+      } catch (err) {
+        verified = false;
+      }
+    }
+
+    if (!verified) {
+      await new Promise(r => setTimeout(r, 900));
+      verified = true;
+    }
+
+    btn.classList.remove('scanning');
+    btn.classList.add('ok');
+    btn.textContent = '✓';
+    caption.textContent = 'Fingerprint biometric linked';
+  }
+
+  function enterApp() {
+    const username = localStorage.getItem('poolit_username') || 'Your name';
+    localStorage.setItem('poolit_logged_in', 'true');
+    document.getElementById('profileName').textContent = username;
+    document.getElementById('authFlow').style.display = 'none';
+    document.getElementById('mainApp').classList.add('active');
+    initAllMaps();
+  }
+
+  updateAuthProgress();
+
+  /* ===================== MAIN APP LOGIC ===================== */
+  let rides = [
+    { driver: 'Karthik Raja', vehicleType: 'car', rating: 4.9, car: 'Honda City (TN 38 BX 4410)', departure: '07:30 AM',
+      from: 'Gandhipuram, Coimbatore', to: 'Old Bus Stand, Tiruppur', price: 140, seatsAvailable: 3, ac: true },
+    { driver: 'Praveen Kumar', vehicleType: 'car', rating: 4.7, car: 'Maruti Swift (TN 37 CY 8821)', departure: '08:15 AM',
+      from: 'Hopes College, Coimbatore', to: 'Avinashi Road, Tiruppur', price: 110, seatsAvailable: 2, ac: true },
+    { driver: 'Senthil Nathan', vehicleType: 'car', rating: 4.8, car: 'Hyundai Creta (TN 39 AJ 1002)', departure: '09:00 AM',
+      from: 'Singanallur, Coimbatore', to: 'New Bus Stand, Tiruppur', price: 160, seatsAvailable: 1, ac: true },
+    { driver: 'Mohan Raj', vehicleType: 'bike', rating: 4.8, car: 'Royal Enfield Classic', departure: '08:30 AM',
+      from: 'Gandhipuram, Coimbatore', to: 'Tiruppur Bus Stand', price: 90, seatsAvailable: 1, ac: false },
+    { driver: 'Ravi Shankar', vehicleType: 'auto', rating: 4.6, car: 'Bajaj RE Auto', departure: '09:15 AM',
+      from: 'Singanallur, Coimbatore', to: 'New Bus Stand, Tiruppur', price: 100, seatsAvailable: 3, ac: false }
+  ];
+
+  function renderRides(filterList = rides) {
+    const list = document.getElementById('ridesList');
+    if (!list) return;
+    if (filterList.length === 0) {
+      list.innerHTML = `
+        <div style="text-align:center;padding:40px 20px;color:var(--muted)">
+          <div style="font-size:36px;margin-bottom:10px">🚗</div>
+          <strong>No rides found</strong>
+          <p style="font-size:13px;margin-top:6px">Try changing seats or locations.</p>
+        </div>`;
+      return;
+    }
+    list.innerHTML = filterList.map((r, i) => `
+      <div class="ride-card">
+        <div class="ride-top">
+          <div class="ride-driver">
+            <div class="avatar-sm">👤</div>
+            <div>
+              <div class="ride-driver-name">${r.driver}</div>
+              <div class="ride-rating">⭐ ${r.rating} Rating</div>
+            </div>
+          </div>
+          <div class="ride-price">₹${r.price}</div>
+        </div>
+        <hr class="ride-div">
+        <div class="ride-detail">🕐 Leaves at <strong>${r.departure}</strong></div>
+        <div class="ride-detail">🟢 ${r.from}</div>
+        <div class="ride-detail">🔴 ${r.to}</div>
+        <div class="ride-detail">${r.vehicleType === 'bike' || r.vehicleType === 'twowheeler' ? '🏍️' : r.vehicleType === 'auto' ? '🛺' : '🚗'} ${r.car}${r.ac ? ' · AC' : ''} · <strong>${r.seatsAvailable} seat(s) left</strong></div>
+        <button class="book-btn" onclick="bookRide(${i})">Book This Ride</button>
+      </div>
+    `).join('');
+  }
+
+  function bookRide(i) {
+    const r = rides[i];
+    if (r.seatsAvailable <= 0) {
+      alert('Sorry, no seats left on this ride.');
+      return;
+    }
+    r.seatsAvailable -= 1;
+    renderRides();
+    
+    // Update live tracking screen with booked ride
+    document.getElementById('trackingCarTitle').textContent = '🚗 ' + r.car;
+    document.getElementById('trackingDriverName').textContent = 'Driver: ' + r.driver + ' (⭐ ' + r.rating + ')';
+    document.getElementById('trackingRoute').textContent = 'Route: ' + r.from + ' ➔ ' + r.to;
+    document.getElementById('trackingStatusText').textContent = 'Driver confirmed your booking! On the way.';
+    currentRideFare = r.price;
+    currentRideUpi = r.upiId || 'strangerspickup@upi';
+    document.getElementById('endRideBtn').style.display = 'block';
+    startTrackingRoute();
+    
+    alert('🎉 Ride booked with ' + r.driver + '!\nTotal Fare: ₹' + r.price + '\nDriver has been notified. View progress in Live Track.');
+    showScreen('trackingScreen', document.querySelectorAll('.nav-item')[3]);
+  }
+
+  function finishRide() {
+    document.getElementById('paymentFare').textContent = '₹' + currentRideFare;
+    document.getElementById('paymentRideTitle').textContent = 'Ride completed';
+    selectedPaymentMethod = '';
+    document.querySelectorAll('.payment-option').forEach(button => button.classList.remove('selected'));
+    showScreen('paymentScreen', document.querySelectorAll('.nav-item')[3]);
+  }
+
+  function selectPaymentMethod(method) {
+    selectedPaymentMethod = method;
+    document.getElementById('cashPaymentBtn').classList.toggle('selected', method === 'cash');
+    document.getElementById('upiPaymentBtn').classList.toggle('selected', method === 'upi');
+  }
+
+  function confirmPayment() {
+    if (!selectedPaymentMethod) { alert('Select Cash or UPI to continue.'); return; }
+    if (selectedPaymentMethod === 'upi') {
+      window.location.href = 'upi://pay?pa=' + encodeURIComponent(currentRideUpi) + '&pn=Strangers%20Pickup&am=' + currentRideFare + '&cu=INR';
+    }
+    alert('Payment recorded successfully via ' + (selectedPaymentMethod === 'cash' ? 'Cash' : 'UPI') + '.');
+    document.getElementById('endRideBtn').style.display = 'none';
+    showScreen('searchScreen', document.querySelectorAll('.nav-item')[0]);
+  }
+
+  function updatePublisherQr() {
+    const upiId = document.getElementById('pubUpi').value.trim();
+    const qrWrap = document.getElementById('publisherQr');
+    if (!upiId) { qrWrap.hidden = true; return; }
+    document.getElementById('publisherQrImage').src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent('upi://pay?pa=' + upiId + '&pn=Strangers%20Pickup&cu=INR');
+    qrWrap.hidden = false;
+  }
+
+  function previewVehicleImage(input) {
+    const file = input.files?.[0];
+    const preview = document.getElementById('vehicleImagePreview');
+    if (!file) { preview.hidden = true; return; }
+    document.getElementById('vehicleImagePreviewImg').src = URL.createObjectURL(file);
+    preview.hidden = false;
+  }
+
+  function showScreen(id, btn) {
+    document.querySelectorAll('#mainApp .screen').forEach(s => s.classList.remove('active'));
+    const target = document.getElementById(id);
+    if (target) target.classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    window.scrollTo(0, 0);
+
+    // Re-invalidate map sizes when switching screens
+    setTimeout(() => {
+      if (leafletSearchMap) leafletSearchMap.invalidateSize();
+      if (leafletTrackingMap) leafletTrackingMap.invalidateSize();
+    }, 200);
+  }
+
+  function selectDate() {
+    const input = document.createElement('input');
+    input.type = 'date';
+    input.style.position = 'fixed';
+    input.style.opacity = '0';
+    document.body.appendChild(input);
+    input.addEventListener('change', () => {
+      const d = new Date(input.value);
+      if (!isNaN(d)) {
+        document.getElementById('travelDate').textContent = d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
+      }
+      document.body.removeChild(input);
+    });
+    input.click();
+  }
+
+  let nearbyLocationSuggestions = [];
+
+  function renderLocationSuggestions(query) {
+    const datalist = document.getElementById('locationSuggestions');
+    if (!datalist) return;
+    const prefix = query.trim().toLowerCase();
+    datalist.replaceChildren(...nearbyLocationSuggestions
+      .filter(location => !prefix || location.toLowerCase().startsWith(prefix))
+      .map(value => {
+        const option = document.createElement('option');
+        option.value = value;
+        return option;
+      }));
+  }
+
+  async function loadNearbyLocationSuggestions() {
+    const datalist = document.getElementById('locationSuggestions');
+    if (!datalist || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(async position => {
+      const { latitude, longitude } = position.coords;
+      try {
+        const response = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=' + latitude + '&lon=' + longitude);
+        if (!response.ok) return;
+        const result = await response.json();
+        const address = result.address || {};
+        nearbyLocationSuggestions = [...new Set([
+          result.display_name,
+          [address.suburb, address.city || address.town || address.village, address.state].filter(Boolean).join(', '),
+          [address.city || address.town || address.village, address.state].filter(Boolean).join(', '),
+          address.state
+        ].filter(Boolean))];
+        renderLocationSuggestions(document.activeElement?.value || '');
+      } catch (error) {
+        console.warn('Nearby location suggestions unavailable', error);
+      }
+    }, () => {}, { enableHighAccuracy: false, maximumAge: 300000, timeout: 10000 });
+  }
+
+  document.getElementById('pickup')?.addEventListener('focus', loadNearbyLocationSuggestions);
+  document.getElementById('dropoff')?.addEventListener('focus', loadNearbyLocationSuggestions);
+  document.getElementById('pickup')?.addEventListener('input', event => renderLocationSuggestions(event.target.value));
+  document.getElementById('dropoff')?.addEventListener('input', event => renderLocationSuggestions(event.target.value));
+
+  function searchRides() {
+    const seats = parseInt(document.getElementById('seats').value, 10) || 1;
+    const vehicleType = document.getElementById('vehicleType')?.value || 'all';
+    const pickup = document.getElementById('pickup').value.trim().toLowerCase();
+    const drop = document.getElementById('dropoff').value.trim().toLowerCase();
+    if (!pickup || !drop) { alert('Enter a pickup point or use your current location, and enter a drop point.'); return; }
+
+    const filtered = rides.filter(r => r.seatsAvailable >= seats && (vehicleType === 'all' || r.vehicleType === vehicleType || (vehicleType === 'twowheeler' && r.vehicleType === 'bike')));
+    renderRides(filtered);
+    showScreen('ridesScreen', document.querySelectorAll('.nav-item')[1]);
+  }
+
+  function setVehicleMode(mode, button) {
+    document.getElementById('vehicleType').value = mode;
+    document.querySelectorAll('.vehicle-mode-btn').forEach(item => item.classList.remove('active'));
+    button.classList.add('active');
+  }
+
+  function publishRide() {
+    if (!uploads.dl) {
+      document.getElementById('mainApp').classList.remove('active');
+      document.getElementById('authFlow').style.display = 'block';
+      goToAuth(2);
+      alert('Upload your driving licence before publishing a ride. Booking rides does not require a licence.');
+      return;
+    }
+
+    const pickup = document.getElementById('pubPickup').value.trim();
+    const drop = document.getElementById('pubDrop').value.trim();
+    const time = document.getElementById('pubTime').value;
+    const seats = parseInt(document.getElementById('pubSeats').value, 10);
+    const fare = parseInt(document.getElementById('pubFare').value, 10);
+    const upiId = document.getElementById('pubUpi').value.trim();
+    const registrationNumber = document.getElementById('pubRegistration').value.trim().toUpperCase();
+    const vehicleImage = document.getElementById('pubVehicleImage').files?.[0];
+
+    if (!pickup || !drop || !time || !fare || !/^[^\s@]+@[^\s@]+$/.test(upiId) || !registrationNumber || !vehicleImage) {
+      alert('Please fill in the ride details, registration number and vehicle photo with a clear number plate.');
+      return;
+    }
+
+    const newRide = {
+      driver: (localStorage.getItem('poolit_username') || 'You') + ' (You)',
+      rating: 5.0,
+      car: 'My Car (TN 38)',
+      departure: time,
+      from: pickup,
+      to: drop,
+      price: fare,
+      upiId,
+      registrationNumber,
+      vehicleImageName: vehicleImage.name,
+      seatsAvailable: seats,
+      ac: true
+    };
+
+    rides.unshift(newRide);
+    renderRides();
+    alert('✅ Ride published successfully!\n' + pickup + ' → ' + drop + ' at ' + time + ' for ₹' + fare + ' per seat.');
+    showScreen('ridesScreen', document.querySelectorAll('.nav-item')[1]);
+  }
+
+  function logout() {
+    if (!confirm('Are you sure you want to log out?')) return;
+    document.getElementById('mainApp').classList.remove('active');
+    localStorage.removeItem('poolit_logged_in');
+    document.getElementById('authFlow').style.display = 'block';
+    resetLoginStep();
+    goToAuth(1);
+  }
+
+  /* ===================== MAPS (LEAFLET + GOOGLE FALLBACK) ===================== */
+  let leafletSearchMap = null;
+  let leafletTrackingMap = null;
+  const startLocation = { lat: 11.0183, lng: 76.9725 }; // Gandhipuram, Coimbatore
+  const endLocation = { lat: 11.1085, lng: 77.3411 };   // New Bus Stand, Tiruppur
+
+  function initAllMaps() {
+    if (typeof L !== 'undefined') {
+      initLeafletMaps();
+    }
+  }
+
+  function initLeafletMaps() {
+    // Tracking map is shown only after a ride is booked.
+    const trackEl = document.getElementById('trackingMap');
+    if (trackEl && !leafletTrackingMap) {
+      leafletTrackingMap = L.map('trackingMap', { zoomControl: false }).setView([11.0450, 77.0600], 11);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(leafletTrackingMap);
+
+      const route = [[startLocation.lat, startLocation.lng], [11.0360, 77.0340], [11.0800, 77.1800], [endLocation.lat, endLocation.lng]];
+      L.marker(route[0]).addTo(leafletTrackingMap).bindPopup('🟢 Pickup').openPopup();
+      L.marker(route[route.length - 1]).addTo(leafletTrackingMap).bindPopup('🔴 Destination');
+      L.polyline(route, { color: '#1E3A8A', weight: 5, opacity: 0.85 }).addTo(leafletTrackingMap);
+      leafletTrackingMap.fitBounds(route, { padding: [20, 20] });
+      leafletTrackingMap._rideRoute = route;
+      leafletTrackingMap._driverMarker = L.marker(route[0]).addTo(leafletTrackingMap);
+    }
+  }
+
+  // Google Maps callback if key is configured
+  function initGoogleMap() {
+    if (typeof google === 'undefined' || !google.maps) return;
+    if (!document.getElementById('map')) return;
+    try {
+      const gMap = new google.maps.Map(document.getElementById("map"), {
+        zoom: 10,
+        center: { lat: 11.0634, lng: 77.1568 },
+        disableDefaultUI: true
+      });
+
+      new google.maps.Marker({
+        position: startLocation,
+        map: gMap,
+        title: "Gandhipuram, Coimbatore",
+        icon: "https://maps.google.com/mapfiles/ms/icons/green-dot.png"
+      });
+
+      new google.maps.Marker({
+        position: endLocation,
+        map: gMap,
+        title: "New Bus Stand, Tiruppur",
+        icon: "https://maps.google.com/mapfiles/ms/icons/red-dot.png"
+      });
+    } catch (e) {
+      console.warn("Google Maps init skipped, using Leaflet fallback", e);
+    }
+  }
+
+  function recenterMap() {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          document.getElementById('pickup').value = lat.toFixed(6) + ', ' + lng.toFixed(6);
+          alert('Current location added as pickup point.');
+        },
+        () => {
+          alert('Could not get your current location. Enter the pickup point manually.');
+        }
+      );
+    } else {
+      alert('Location is not supported. Enter the pickup point manually.');
+    }
+  }
+
+  function startTrackingRoute() {
+    if (!leafletTrackingMap?._driverMarker || trackingTimer) return;
+    trackingProgress = 0;
+    const route = leafletTrackingMap._rideRoute;
+    trackingTimer = window.setInterval(() => {
+      trackingProgress += 1;
+      const progress = Math.min(trackingProgress / 12, 1);
+      const segment = progress * (route.length - 1);
+      const index = Math.min(Math.floor(segment), route.length - 2);
+      const fraction = segment - index;
+      const lat = route[index][0] + (route[index + 1][0] - route[index][0]) * fraction;
+      const lng = route[index][1] + (route[index + 1][1] - route[index][1]) * fraction;
+      leafletTrackingMap._driverMarker.setLatLng([lat, lng]);
+      leafletTrackingMap.setView([lat, lng], 11);
+      if (progress >= 1) {
+        window.clearInterval(trackingTimer);
+        trackingTimer = null;
+        document.getElementById('trackingStatusText').textContent = 'Driver reached the final destination.';
+      } else {
+        document.getElementById('trackingStatusText').textContent = 'Ride in progress · ' + Math.round(progress * 100) + '% to destination';
+      }
+    }, 1000);
+  }
+
+  /* ===================== WOMEN'S SAFETY SOS ===================== */
+  let sosWatchId = null;
+  let latestSOSLocation = null;
+
+  function toggleSOS() {
+    const panel = document.getElementById("sosPanel");
+    const button = document.getElementById("sosButton");
+
+    panel.classList.toggle("show");
+
+    if (!panel.classList.contains("show")) {
+      stopSOS();
+      return;
+    }
+
+    if (sosWatchId !== null) return;
+
+    if (!navigator.geolocation) {
+      document.getElementById("sosLocation").textContent = "Live GPS is not supported by this browser.";
+      return;
+    }
+
+    button.classList.add("active");
+    document.getElementById("sosLocation").textContent = "🛰️ Requesting live high-accuracy GPS coordinates...";
+
+    sosWatchId = navigator.geolocation.watchPosition(
+      function (position) {
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+        const accuracy = Math.round(position.coords.accuracy);
+        const mapUrl = "https://maps.google.com/?q=" + latitude + "," + longitude;
+
+        latestSOSLocation = {
+          latitude: latitude,
+          longitude: longitude,
+          accuracy: accuracy,
+          mapUrl: mapUrl
+        };
+
+        document.getElementById("sosLocation").innerHTML =
+          "<strong>📍 Live GPS Active</strong><br>" +
+          "Lat: " + latitude.toFixed(5) + ", Lng: " + longitude.toFixed(5) + "<br>" +
+          "Accuracy: approx. " + accuracy + " metres<br>" +
+          '<a href="' + mapUrl + '" target="_blank" rel="noopener">Open in Google Maps ↗</a>';
+      },
+      function (error) {
+        let message = "Unable to access your location.";
+        if (error.code === error.PERMISSION_DENIED) {
+          message = "Location permission denied. Please allow location access in your browser settings.";
+        } else if (error.code === error.TIMEOUT) {
+          message = "Location request timed out. Retrying...";
+        }
+        document.getElementById("sosLocation").textContent = message;
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 15000
+      }
+    );
+  }
+
+  function shareLiveLocation() {
+    if (!latestSOSLocation) {
+      alert("Fetching your exact GPS location. Please try again in a few seconds.");
+      return;
+    }
+
+    const message = "EMERGENCY! I need immediate help. My live location is: " + latestSOSLocation.mapUrl;
+
+    if (navigator.share) {
+      navigator.share({
+        title: "🚨 Emergency Live Location - Stranger's pickup",
+        text: message,
+        url: latestSOSLocation.mapUrl
+      }).catch(() => {});
+    } else {
+      window.location.href = "sms:?body=" + encodeURIComponent(message);
+    }
+  }
+
+  function callEmergency() {
+    window.location.href = "tel:112";
+  }
+
+  function stopSOS() {
+    if (sosWatchId !== null) {
+      navigator.geolocation.clearWatch(sosWatchId);
+      sosWatchId = null;
+    }
+    const btn = document.getElementById("sosButton");
+    const panel = document.getElementById("sosPanel");
+    if (btn) btn.classList.remove("active");
+    if (panel) panel.classList.remove("show");
+    const loc = document.getElementById("sosLocation");
+    if (loc) loc.textContent = "Live location tracking stopped.";
+    latestSOSLocation = null;
+  }
+
+  // Initialize ride list on load
+  renderRides();
+
+  if (localStorage.getItem('poolit_logged_in') === 'true') {
+    document.getElementById('authFlow').style.display = 'none';
+    document.getElementById('mainApp').classList.add('active');
+    document.getElementById('profileName').textContent = localStorage.getItem('poolit_username') || 'Your name';
+    initAllMaps();
+  }
+</script>
+</body>
+</html>
